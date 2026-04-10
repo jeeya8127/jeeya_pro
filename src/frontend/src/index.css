@@ -1,0 +1,190 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-display: "Space Grotesk";
+    --font-body: "Satoshi";
+    --font-mono: "JetBrains Mono";
+    --radius: 0.625rem;
+
+    --background: 0.99 0.004 260;
+    --foreground: 0.15 0.015 265;
+    --card: 1.0 0 0;
+    --card-foreground: 0.15 0.015 265;
+    --popover: 1.0 0 0;
+    --popover-foreground: 0.15 0.015 265;
+
+    --primary: 0.45 0.18 265;
+    --primary-foreground: 0.98 0.005 265;
+
+    --secondary: 0.55 0.16 150;
+    --secondary-foreground: 0.98 0.005 150;
+    --muted: 0.95 0.01 260;
+    --muted-foreground: 0.5 0.01 260;
+
+    --accent: 0.65 0.2 40;
+    --accent-foreground: 0.98 0.005 40;
+
+    --destructive: 0.55 0.22 25;
+    --destructive-foreground: 0.98 0 0;
+
+    --border: 0.9 0.01 260;
+    --input: 0.9 0.01 260;
+    --ring: 0.45 0.18 265;
+
+    --chart-1: 0.65 0.22 40;
+    --chart-2: 0.55 0.16 150;
+    --chart-3: 0.45 0.18 265;
+    --chart-4: 0.65 0.2 40;
+    --chart-5: 0.55 0.16 150;
+
+    --sidebar: 0.98 0.004 260;
+    --sidebar-foreground: 0.15 0.015 265;
+    --sidebar-primary: 0.45 0.18 265;
+    --sidebar-primary-foreground: 0.98 0.005 265;
+    --sidebar-accent: 0.65 0.2 40;
+    --sidebar-accent-foreground: 0.98 0.005 40;
+    --sidebar-border: 0.9 0.01 260;
+    --sidebar-ring: 0.45 0.18 265;
+  }
+
+  .dark {
+    --background: 0.14 0.01 260;
+    --foreground: 0.95 0.01 260;
+    --card: 0.18 0.015 260;
+    --card-foreground: 0.95 0.01 260;
+    --popover: 0.22 0.015 260;
+    --popover-foreground: 0.95 0.01 260;
+
+    --primary: 0.75 0.16 190;
+    --primary-foreground: 0.14 0.01 260;
+
+    --secondary: 0.65 0.15 150;
+    --secondary-foreground: 0.14 0.01 260;
+    --muted: 0.22 0.01 260;
+    --muted-foreground: 0.55 0.01 260;
+
+    --accent: 0.72 0.18 45;
+    --accent-foreground: 0.14 0.01 260;
+
+    --destructive: 0.65 0.19 22;
+    --destructive-foreground: 0.14 0.01 260;
+
+    --border: 0.28 0.01 260;
+    --input: 0.28 0.01 260;
+    --ring: 0.75 0.16 190;
+
+    --chart-1: 0.72 0.18 45;
+    --chart-2: 0.65 0.15 150;
+    --chart-3: 0.75 0.16 190;
+    --chart-4: 0.72 0.18 45;
+    --chart-5: 0.65 0.15 150;
+
+    --sidebar: 0.18 0.015 260;
+    --sidebar-foreground: 0.95 0.01 260;
+    --sidebar-primary: 0.75 0.16 190;
+    --sidebar-primary-foreground: 0.14 0.01 260;
+    --sidebar-accent: 0.72 0.18 45;
+    --sidebar-accent-foreground: 0.14 0.01 260;
+    --sidebar-border: 0.28 0.01 260;
+    --sidebar-ring: 0.75 0.16 190;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+  }
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/assets/fonts/SpaceGrotesk.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/assets/fonts/Satoshi.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/assets/fonts/JetBrainsMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+@layer utilities {
+  .transition-smooth {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .shadow-subtle {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+  }
+
+  .shadow-card {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+
+  .shadow-elevated {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+
+  .bg-muted-section {
+    @apply bg-muted/30;
+  }
+
+  /* Data visualization utilities for wallet, admin, ratings */
+  .stat-card {
+    @apply rounded-lg bg-card border border-border shadow-subtle p-6 transition-smooth hover:shadow-card;
+  }
+
+  .table-row {
+    @apply border-b border-border last:border-b-0 transition-smooth hover:bg-muted/40;
+  }
+
+  .table-cell {
+    @apply px-4 py-3 text-sm;
+  }
+
+  .badge-verified {
+    @apply inline-flex items-center rounded-full bg-secondary/20 px-3 py-1 text-xs font-semibold text-secondary;
+  }
+
+  .badge-featured {
+    @apply inline-flex items-center rounded-full bg-accent/20 px-3 py-1 text-xs font-semibold text-accent;
+  }
+
+  .badge-neutral {
+    @apply inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground;
+  }
+
+  .rating-star {
+    @apply transition-smooth;
+  }
+
+  .rating-star-filled {
+    @apply text-accent;
+  }
+
+  .form-input-focus {
+    @apply focus:ring-2 focus:ring-primary/50 focus:border-primary;
+  }
+
+  .button-accent-sm {
+    @apply inline-flex items-center rounded-md bg-accent px-3 py-2 text-xs font-semibold text-accent-foreground transition-smooth hover:bg-accent/90 active:scale-95;
+  }
+
+  .legal-section {
+    @apply prose prose-sm max-w-none dark:prose-invert;
+  }
+
+  .rupee-symbol {
+    @apply font-body font-semibold text-foreground;
+  }
+}

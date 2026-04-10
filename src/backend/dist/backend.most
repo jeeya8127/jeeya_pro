@@ -1,0 +1,407 @@
+// Version: 1.0.0
+type BankAccountDetails__710853184 =
+  {
+    accountHolderName : Text;
+    accountNumber : Text;
+    bankName : Text;
+    ifscCode : Text
+  };
+type CommissionRecord__301180610 =
+  {
+    buyerId : UserId__158757552;
+    commissionAmount : Nat;
+    noteId : NoteId__167160349;
+    purchaseId : PurchaseId__401731519;
+    recordedAt : Timestamp__301639476;
+    saleAmount : Nat;
+    sellerAmount : Nat;
+    sellerId : UserId__158757552
+  };
+type CouponCode__821767355 =
+  {
+    code : Text;
+    createdAt : Timestamp__301639476;
+    createdBy : UserId__158757552;
+    discountPercent : Nat;
+    expiryTimestamp : ?Timestamp__301639476;
+    id : CouponId__915196364;
+    var isActive : Bool;
+    maxUses : Nat;
+    var usedCount : Nat
+  };
+type CouponId__915196364 = Nat;
+type Data__159895909<T> = {var count : Nat__490723111; elements : [var ?T]};
+type Data__791452850<K, V> =
+  {var count : Nat__490723111; kvs : [var ?(K, V)]};
+type ExamType__134675233 =
+  {
+    #AIIMS;
+    #APEAMCET;
+    #APPSC;
+    #APSC;
+    #Animation;
+    #AssamCEE;
+    #BA;
+    #BAerospaceEng;
+    #BArch;
+    #BAutomobileEng;
+    #BBA;
+    #BBiotech;
+    #BCA;
+    #BCECE;
+    #BChemicalEng;
+    #BCivilEng;
+    #BCom;
+    #BDS;
+    #BEd;
+    #BElectricalEng;
+    #BElectronicsEng;
+    #BITEng;
+    #BMechanicalEng;
+    #BPSC;
+    #BPharm;
+    #BSc;
+    #BTech;
+    #Banking;
+    #Boards;
+    #CAT;
+    #CBSEBoard;
+    #CDS;
+    #CGPET;
+    #CGPSC;
+    #CLAT;
+    #FashionDesign;
+    #GATE;
+    #GCET;
+    #GMAT;
+    #GPSC;
+    #GRE;
+    #GUJCET;
+    #GoaPSC;
+    #HPCET;
+    #HPPSC;
+    #HaryanaHSTES;
+    #HaryanaPSC;
+    #HotelManagement;
+    #ICSEBoard;
+    #International;
+    #JCECE;
+    #JEE;
+    #JKCET;
+    #JKPSC;
+    #JPSC;
+    #KCET;
+    #KEAM;
+    #KPSC;
+    #LLB;
+    #LLM;
+    #MA;
+    #MAT;
+    #MBA;
+    #MBBS;
+    #MCA;
+    #MCivilEng;
+    #MCom;
+    #MEd;
+    #MElectricalEng;
+    #MHTCET;
+    #MMechanicalEng;
+    #MPPET;
+    #MPPSC;
+    #MPSC;
+    #MPharm;
+    #MSc;
+    #MTech;
+    #MaharashtraBoard;
+    #ManipurPSC;
+    #MassCommunication;
+    #MeghalayaPSC;
+    #MizoramPSC;
+    #NDA;
+    #NEET;
+    #NagalandPSC;
+    #Nursing;
+    #OJEE;
+    #OPSC;
+    #PPSC;
+    #RPSC;
+    #Railway;
+    #SSC;
+    #SikkimPSC;
+    #StateBoardsClass10;
+    #StateBoardsClass12;
+    #TNEA;
+    #TNPSC;
+    #TSEAMCET;
+    #TripuraPSC;
+    #UPPSC;
+    #UPSC;
+    #UPSEE;
+    #UttarakhandPSC;
+    #WBCS;
+    #WBJEE
+  };
+type ExternalBlob__246066408 = Blob;
+type FlagReportId__803604194 = Nat;
+type FlagReport__565585664 =
+  {
+    createdAt : Timestamp__301639476;
+    id : FlagReportId__803604194;
+    noteId : NoteId__167160349;
+    reason : Text;
+    reporterId : UserId__158757552;
+    var resolved : Bool
+  };
+type Internal__667636161<T> =
+  {children : [var ?Node__92254746<T>]; data : Data__159895909<T>};
+type Internal__8484328<K, V> =
+  {children : [var ?Node__46230540<K, V>]; data : Data__791452850<K, V>};
+type Leaf__520550824<T> = {data : Data__159895909<T>};
+type Leaf__809889148<K, V> = {data : Data__791452850<K, V>};
+type List__415060402<T> = List__790383201<T>;
+type List__790383201<T> =
+  {
+    var blockIndex : Nat__490723111;
+    var blocks : [var [var ?T]];
+    var elementIndex : Nat__490723111
+  };
+type Map__158565046<K, V> = Map__297112838<K, V>;
+type Map__297112838<K, V> =
+  {var root : Node__46230540<K, V>; var size : Nat__490723111};
+type Map__605269027<K, V> = Map__158565046<K, V>;
+type Nat__490723111 = Nat__920180692;
+type Nat__920180692 = Nat;
+type Node__46230540<K, V> =
+  {#internal : Internal__8484328<K, V>; #leaf : Leaf__809889148<K, V>};
+type Node__92254746<T> =
+  {#internal : Internal__667636161<T>; #leaf : Leaf__520550824<T>};
+type NoteId__167160349 = Nat;
+type Note__1063160515 =
+  {
+    var collegeName : ?Text;
+    var courseType : ?Text;
+    createdAt : Timestamp__301639476;
+    var description : Text;
+    var examType : ExamType__134675233;
+    var featureExpiryTimestamp : ?Timestamp__301639476;
+    var fileId : ExternalBlob__246066408;
+    var flagged : Bool;
+    id : NoteId__167160349;
+    var isActive : Bool;
+    var isFeatured : Bool;
+    var price : Nat;
+    var salesCount : Nat;
+    sellerId : UserId__158757552;
+    var subject : Text;
+    var title : Text
+  };
+type NotifType__852808086 =
+  {
+    #earningsCredited;
+    #newCoupon;
+    #noteApproved;
+    #noteRemoved;
+    #noteSold;
+    #purchaseConfirmed;
+    #referralBonusApproved;
+    #referralBonusPending;
+    #withdrawalApproved;
+    #withdrawalRejected
+  };
+type Notification__264708741 =
+  {
+    createdAt : Timestamp__301639476;
+    id : Nat;
+    var isRead : Bool;
+    message : Text;
+    notifType : NotifType__852808086;
+    title : Text;
+    userId : UserId__158757552
+  };
+type PayoutStatus__416872716 = {#completed; #failed; #pending; #processing};
+type PurchaseId__401731519 = Nat;
+type Purchase__109569778 =
+  {
+    buyerId : UserId__158757552;
+    couponCode : ?Text;
+    id : PurchaseId__401731519;
+    noteId : NoteId__167160349;
+    originalPrice : Nat;
+    paidAmount : Nat;
+    purchasedAt : Timestamp__301639476;
+    stripePaymentId : Text
+  };
+type RateEntry__225477575 = {var callCount : Nat; var windowStart : Int};
+type RatingId__435167965 = Nat;
+type Rating__68729563 =
+  {
+    createdAt : Timestamp__301639476;
+    id : RatingId__435167965;
+    noteId : NoteId__167160349;
+    raterId : UserId__158757552;
+    review : Text;
+    score : Nat
+  };
+type ReferralRecord__502422660 =
+  {
+    bonusAmount : Nat;
+    refereeId : UserId__158757552;
+    referrerId : UserId__158757552;
+    timestamp : Timestamp__301639476
+  };
+type Set__532252804<T> = Set__710576254<T>;
+type Set__710576254<T> =
+  {var root : Node__92254746<T>; var size : Nat__490723111};
+type StripeConfiguration__96897619 =
+  {allowedCountries : [Text]; secretKey : Text};
+type Timestamp__301639476 = Int;
+type TransactionId__359028830 = Nat;
+type TxType__915280319 =
+  {
+    #Earning;
+    #FeaturedListing;
+    #Purchase;
+    #ReferralBonus;
+    #TopUp;
+    #Withdrawal
+  };
+type UserId__158757552 = Principal;
+type UserRole__1054455867 = {#admin; #guest; #user};
+type WalletTransaction__850303578 =
+  {
+    amount : Nat;
+    description : Text;
+    id : TransactionId__359028830;
+    timestamp : Timestamp__301639476;
+    txType : TxType__915280319;
+    userId : UserId__158757552
+  };
+type Wallet__955312146 =
+  {
+    var balance : Nat;
+    var lastUpdated : Timestamp__301639476;
+    userId : UserId__158757552
+  };
+type WithdrawalRequestId__985326182 = Nat;
+type WithdrawalRequest__215133198 =
+  {
+    adminNote : ?Text;
+    amount : Nat;
+    bankAccountDetails : ?BankAccountDetails__710853184;
+    finalPayout : ?Nat;
+    id : WithdrawalRequestId__985326182;
+    payoutCompletedAt : ?Timestamp__301639476;
+    payoutFailureReason : ?Text;
+    payoutScheduledAt : ?Timestamp__301639476;
+    payoutStatus : PayoutStatus__416872716;
+    processedAt : ?Timestamp__301639476;
+    requestedAt : Timestamp__301639476;
+    status : WithdrawalStatus__232296681;
+    userId : UserId__158757552
+  };
+type WithdrawalStatus__232296681 = {#approved; #pending; #rejected};
+actor {
+  stable MAX_FILE_SIZE_BYTES : Nat;
+  stable accessControlState :
+    {
+      var adminAssigned : Bool;
+      userRoles : Map__605269027<Principal, UserRole__1054455867>
+    };
+  stable adminState :
+    {
+      var commissionRate : Nat;
+      commissionRecords :
+        Map__605269027<PurchaseId__401731519, CommissionRecord__301180610>;
+      var maintenanceMode : Bool;
+      suspendedUsers :
+        Map__605269027<UserId__158757552, Timestamp__301639476>;
+      userJoinedAt : Map__605269027<UserId__158757552, Timestamp__301639476>
+    };
+  stable buyerPurchases :
+    {
+      var root :
+        Node__46230540<UserId__158757552, List__415060402<NoteId__167160349>>;
+      var size : Nat__490723111
+    };
+  stable couponsState :
+    {
+      codeIndex : Map__605269027<Text, CouponId__915196364>;
+      coupons : Map__605269027<CouponId__915196364, CouponCode__821767355>;
+      var nextCouponId : CouponId__915196364
+    };
+  stable flags :
+    {
+      var root :
+        Node__46230540<FlagReportId__803604194, FlagReport__565585664>;
+      var size : Nat__490723111
+    };
+  stable flagsState :
+    {
+      flags : Map__605269027<FlagReportId__803604194, FlagReport__565585664>;
+      var nextFlagId : Nat;
+      notes : Map__605269027<NoteId__167160349, Note__1063160515>
+    };
+  stable notes :
+    {
+      var root : Node__46230540<NoteId__167160349, Note__1063160515>;
+      var size : Nat__490723111
+    };
+  stable notesState :
+    {
+      buyerPurchases :
+        Map__605269027<UserId__158757552, List__415060402<NoteId__167160349>>;
+      var nextNoteId : Nat;
+      notes : Map__605269027<NoteId__167160349, Note__1063160515>;
+      purchases : Map__605269027<PurchaseId__401731519, Purchase__109569778>
+    };
+  stable notificationsState :
+    {
+      var nextNotifId : Nat;
+      notifications : List__415060402<Notification__264708741>
+    };
+  stable purchases :
+    {
+      var root : Node__46230540<PurchaseId__401731519, Purchase__109569778>;
+      var size : Nat__490723111
+    };
+  stable purchasesState :
+    {
+      buyerPurchases :
+        Map__605269027<UserId__158757552, List__415060402<NoteId__167160349>>;
+      var nextPurchaseId : Nat;
+      notes : Map__605269027<NoteId__167160349, Note__1063160515>;
+      purchases : Map__605269027<PurchaseId__401731519, Purchase__109569778>
+    };
+  stable ratingsState :
+    {
+      var nextRatingId : RatingId__435167965;
+      ratings : List__415060402<Rating__68729563>
+    };
+  stable referralState :
+    {
+      appliedReferrals : Map__605269027<UserId__158757552, UserId__158757552>;
+      codeToUser : Map__605269027<Text, UserId__158757552>;
+      referrals : List__415060402<ReferralRecord__502422660>;
+      userToCode : Map__605269027<UserId__158757552, Text>
+    };
+  stable securityState :
+    {rateLimits : Map__605269027<Principal, RateEntry__225477575>};
+  stable stripeConfig : {var config : ?StripeConfiguration__96897619};
+  stable verifiedSellers :
+    {
+      var root : Node__46230540<UserId__158757552, Timestamp__301639476>;
+      var size : Nat__490723111
+    };
+  stable walletState :
+    {
+      confirmedSessions : Set__532252804<Text>;
+      var nextTxId : TransactionId__359028830;
+      var nextWithdrawalId : WithdrawalRequestId__985326182;
+      pendingTopUpSessions : Map__605269027<Text, (UserId__158757552, Nat)>;
+      transactions : List__415060402<WalletTransaction__850303578>;
+      wallets : Map__605269027<UserId__158757552, Wallet__955312146>;
+      withdrawalRequests :
+        Map__605269027<WithdrawalRequestId__985326182,
+                        WithdrawalRequest__215133198>
+    }
+};

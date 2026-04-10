@@ -1,0 +1,27 @@
+{
+  "overview": "Notes4study is a secure commercial marketplace for study notes where students, teachers, and professionals can buy and sell notes for all courses and competitive exams. The platform features real Stripe payments, admin-gated withdrawals with 5% fee, referral rewards, and a full admin control panel.",
+  "features": [
+    "Real Stripe wallet payments",
+    "Admin-gated withdrawal approval with 5% fee deduction",
+    "Referral system with ₹10 rewards",
+    "Role-based marketplace (Student, Teacher, Professional, Admin)",
+    "Note uploads for all exams and courses (JEE, NEET, UPSC, college courses)",
+    "5% commission system for platform",
+    "Secure note viewer with watermark and anti-copy protection",
+    "AI tutor chatbot",
+    "Admin panel with analytics",
+    "Commercial-grade security"
+  ],
+  "category": "education",
+  "tags": [
+    "notes",
+    "marketplace",
+    "education",
+    "india",
+    "exam-prep",
+    "study-materials",
+    "wallet",
+    "payments"
+  ],
+  "last_updated": "2026-04-09T16:51:36.714Z"
+}

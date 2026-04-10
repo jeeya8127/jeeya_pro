@@ -1,0 +1,622 @@
+import type { Principal } from "@icp-sdk/core/principal";
+export interface Some<T> {
+    __kind__: "Some";
+    value: T;
+}
+export interface None {
+    __kind__: "None";
+}
+export type Option<T> = Some<T> | None;
+export class ExternalBlob {
+    getBytes(): Promise<Uint8Array<ArrayBuffer>>;
+    getDirectURL(): string;
+    static fromURL(url: string): ExternalBlob;
+    static fromBytes(blob: Uint8Array<ArrayBuffer>): ExternalBlob;
+    withUploadProgress(onProgress: (percentage: number) => void): ExternalBlob;
+}
+export interface FlagNoteInput {
+    noteId: NoteId;
+    reason: string;
+}
+export type Timestamp = bigint;
+export interface TransformationOutput {
+    status: bigint;
+    body: Uint8Array;
+    headers: Array<http_header>;
+}
+export type PurchaseResult = {
+    __kind__: "ok";
+    ok: Purchase;
+} | {
+    __kind__: "insufficientBalance";
+    insufficientBalance: null;
+} | {
+    __kind__: "selfPurchase";
+    selfPurchase: null;
+} | {
+    __kind__: "couponInvalid";
+    couponInvalid: string;
+} | {
+    __kind__: "notApproved";
+    notApproved: null;
+} | {
+    __kind__: "noteNotFound";
+    noteNotFound: null;
+} | {
+    __kind__: "alreadyPurchased";
+    alreadyPurchased: null;
+};
+export type FlagReportId = bigint;
+export interface WalletTransaction {
+    id: TransactionId;
+    userId: UserId;
+    description: string;
+    timestamp: Timestamp;
+    txType: TxType;
+    amount: bigint;
+}
+export interface ReferralStats {
+    totalBonusEarned: bigint;
+    referralCode: string;
+    totalReferrals: bigint;
+    recentReferrals: Array<{
+        joinDate: Timestamp;
+        userId: UserId;
+        name: string;
+    }>;
+    inviteLink: string;
+}
+export interface NoteFilter {
+    subject?: string;
+    collegeName?: string;
+    featuredOnly?: boolean;
+    maxPrice?: bigint;
+    minPrice?: bigint;
+    examType?: ExamType;
+    courseType?: string;
+}
+export interface UserRecord {
+    purchasesCount: bigint;
+    userId: UserId;
+    notesCount: bigint;
+    joinedAt: Timestamp;
+    role: string;
+    isSuspended: boolean;
+}
+export interface PlatformSettings {
+    maintenanceMode: boolean;
+    commissionRate: bigint;
+}
+export interface UpdateNoteInput {
+    id: NoteId;
+    title?: string;
+    subject?: string;
+    collegeName?: string;
+    description?: string;
+    isActive?: boolean;
+    fileId?: ExternalBlob;
+    price?: bigint;
+    examType?: ExamType;
+    courseType?: string;
+}
+export type TransactionId = bigint;
+export interface CreateNoteInput {
+    title: string;
+    subject: string;
+    collegeName?: string;
+    description: string;
+    fileId: ExternalBlob;
+    price: bigint;
+    examType: ExamType;
+    courseType?: string;
+}
+export interface BankAccountDetails {
+    ifscCode: string;
+    accountHolderName: string;
+    bankName: string;
+    accountNumber: string;
+}
+export interface TransformationInput {
+    context: Uint8Array;
+    response: http_request_result;
+}
+export interface WalletPublic {
+    balance: bigint;
+    userId: UserId;
+    lastUpdated: Timestamp;
+}
+export type StripeSessionStatus = {
+    __kind__: "completed";
+    completed: {
+        userPrincipal?: string;
+        response: string;
+    };
+} | {
+    __kind__: "failed";
+    failed: {
+        error: string;
+    };
+};
+export interface StripeConfiguration {
+    allowedCountries: Array<string>;
+    secretKey: string;
+}
+export type RatingId = bigint;
+export interface Purchase {
+    id: PurchaseId;
+    couponCode?: string;
+    originalPrice: bigint;
+    noteId: NoteId;
+    purchasedAt: Timestamp;
+    buyerId: UserId;
+    stripePaymentId: string;
+    paidAmount: bigint;
+}
+export interface ListUsersInput {
+    offset: bigint;
+    limit: bigint;
+}
+export interface NotePublic {
+    id: NoteId;
+    title: string;
+    subject: string;
+    collegeName?: string;
+    createdAt: Timestamp;
+    description: string;
+    isActive: boolean;
+    fileId: ExternalBlob;
+    isFeatured: boolean;
+    featureExpiryTimestamp?: Timestamp;
+    salesCount: bigint;
+    sellerId: UserId;
+    price: bigint;
+    examType: ExamType;
+    courseType?: string;
+    flagged: boolean;
+}
+export type NoteId = bigint;
+export type CouponId = bigint;
+export interface CouponCodePublic {
+    id: CouponId;
+    expiryTimestamp?: Timestamp;
+    code: string;
+    createdAt: Timestamp;
+    createdBy: UserId;
+    usedCount: bigint;
+    discountPercent: bigint;
+    isActive: boolean;
+    maxUses: bigint;
+}
+export type WithdrawalRequestId = bigint;
+export interface EarningsPeriod {
+    weekEnd: bigint;
+    periodLabel: string;
+    amount: bigint;
+    weekStart: bigint;
+}
+export interface CouponValidationResult {
+    finalPrice: bigint;
+    valid: boolean;
+    discountPercent: bigint;
+    message: string;
+}
+export interface RatingPublic {
+    id: RatingId;
+    review: string;
+    noteId: NoteId;
+    createdAt: Timestamp;
+    raterId: UserId;
+    score: bigint;
+}
+export interface http_header {
+    value: string;
+    name: string;
+}
+export interface http_request_result {
+    status: bigint;
+    body: Uint8Array;
+    headers: Array<http_header>;
+}
+export interface EarningsTrend {
+    totalEarned: bigint;
+    periods: Array<EarningsPeriod>;
+}
+export type UserId = Principal;
+export interface CreateRatingInput {
+    review: string;
+    noteId: NoteId;
+    score: bigint;
+}
+export interface ShoppingItem {
+    productName: string;
+    currency: string;
+    quantity: bigint;
+    priceInCents: bigint;
+    productDescription: string;
+}
+export interface NotifPublic {
+    id: bigint;
+    title: string;
+    notifType: NotifType;
+    userId: UserId;
+    createdAt: Timestamp;
+    isRead: boolean;
+    message: string;
+}
+export interface CommissionRecord {
+    noteId: NoteId;
+    recordedAt: Timestamp;
+    sellerAmount: bigint;
+    buyerId: UserId;
+    commissionAmount: bigint;
+    sellerId: UserId;
+    purchaseId: PurchaseId;
+    saleAmount: bigint;
+}
+export interface ExamTypeLabel {
+    displayName: string;
+    category: string;
+    examType: ExamType;
+}
+export type PurchaseId = bigint;
+export interface CreateCouponInput {
+    expiryTimestamp?: Timestamp;
+    code: string;
+    discountPercent: bigint;
+    maxUses: bigint;
+}
+export interface AdminStats {
+    activeUsers: bigint;
+    totalCommission: bigint;
+    pendingWithdrawals: bigint;
+    totalSales: bigint;
+    totalNotes: bigint;
+    totalUsers: bigint;
+    commissionRate: bigint;
+    totalRevenue: bigint;
+}
+export interface WithdrawalRequest {
+    id: WithdrawalRequestId;
+    status: WithdrawalStatus;
+    bankAccountDetails?: BankAccountDetails;
+    payoutScheduledAt?: Timestamp;
+    payoutStatus: PayoutStatus;
+    payoutFailureReason?: string;
+    payoutCompletedAt?: Timestamp;
+    finalPayout?: bigint;
+    userId: UserId;
+    processedAt?: Timestamp;
+    adminNote?: string;
+    amount: bigint;
+    requestedAt: Timestamp;
+}
+export interface FlagReportPublic {
+    id: FlagReportId;
+    resolved: boolean;
+    noteId: NoteId;
+    createdAt: Timestamp;
+    reporterId: UserId;
+    reason: string;
+}
+export enum ExamType {
+    BA = "BA",
+    MA = "MA",
+    BBA = "BBA",
+    BCA = "BCA",
+    BDS = "BDS",
+    BEd = "BEd",
+    BSc = "BSc",
+    CAT = "CAT",
+    CDS = "CDS",
+    GRE = "GRE",
+    JEE = "JEE",
+    LLB = "LLB",
+    LLM = "LLM",
+    MAT = "MAT",
+    MBA = "MBA",
+    MCA = "MCA",
+    MEd = "MEd",
+    MSc = "MSc",
+    NDA = "NDA",
+    SSC = "SSC",
+    BElectronicsEng = "BElectronicsEng",
+    Banking = "Banking",
+    MPharm = "MPharm",
+    MElectricalEng = "MElectricalEng",
+    BChemicalEng = "BChemicalEng",
+    UPPSC = "UPPSC",
+    UPSEE = "UPSEE",
+    APSC = "APSC",
+    BArch = "BArch",
+    BCom = "BCom",
+    BPSC = "BPSC",
+    CLAT = "CLAT",
+    BCECE = "BCECE",
+    GATE = "GATE",
+    GCET = "GCET",
+    GMAT = "GMAT",
+    GPSC = "GPSC",
+    JPSC = "JPSC",
+    KCET = "KCET",
+    KEAM = "KEAM",
+    KPSC = "KPSC",
+    MBBS = "MBBS",
+    MCom = "MCom",
+    MPSC = "MPSC",
+    NEET = "NEET",
+    OJEE = "OJEE",
+    OPSC = "OPSC",
+    PPSC = "PPSC",
+    RPSC = "RPSC",
+    TNEA = "TNEA",
+    BTech = "BTech",
+    UPSC = "UPSC",
+    WBCS = "WBCS",
+    WBJEE = "WBJEE",
+    CBSEBoard = "CBSEBoard",
+    AssamCEE = "AssamCEE",
+    BCivilEng = "BCivilEng",
+    BMechanicalEng = "BMechanicalEng",
+    StateBoardsClass10 = "StateBoardsClass10",
+    StateBoardsClass12 = "StateBoardsClass12",
+    TripuraPSC = "TripuraPSC",
+    MizoramPSC = "MizoramPSC",
+    Nursing = "Nursing",
+    MCivilEng = "MCivilEng",
+    MHTCET = "MHTCET",
+    TSEAMCET = "TSEAMCET",
+    ICSEBoard = "ICSEBoard",
+    HaryanaPSC = "HaryanaPSC",
+    GUJCET = "GUJCET",
+    MassCommunication = "MassCommunication",
+    MPPET = "MPPET",
+    MPPSC = "MPPSC",
+    BAerospaceEng = "BAerospaceEng",
+    GoaPSC = "GoaPSC",
+    Boards = "Boards",
+    MTech = "MTech",
+    TNPSC = "TNPSC",
+    MaharashtraBoard = "MaharashtraBoard",
+    NagalandPSC = "NagalandPSC",
+    MeghalayaPSC = "MeghalayaPSC",
+    UttarakhandPSC = "UttarakhandPSC",
+    AIIMS = "AIIMS",
+    APPSC = "APPSC",
+    BITEng = "BITEng",
+    HaryanaHSTES = "HaryanaHSTES",
+    BBiotech = "BBiotech",
+    HPCET = "HPCET",
+    HPPSC = "HPPSC",
+    BAutomobileEng = "BAutomobileEng",
+    MMechanicalEng = "MMechanicalEng",
+    BPharm = "BPharm",
+    APEAMCET = "APEAMCET",
+    SikkimPSC = "SikkimPSC",
+    BElectricalEng = "BElectricalEng",
+    CGPET = "CGPET",
+    CGPSC = "CGPSC",
+    JCECE = "JCECE",
+    International = "International",
+    JKCET = "JKCET",
+    JKPSC = "JKPSC",
+    FashionDesign = "FashionDesign",
+    ManipurPSC = "ManipurPSC",
+    Railway = "Railway",
+    Animation = "Animation",
+    HotelManagement = "HotelManagement"
+}
+export enum NotifType {
+    withdrawalApproved = "withdrawalApproved",
+    referralBonusApproved = "referralBonusApproved",
+    withdrawalRejected = "withdrawalRejected",
+    referralBonusPending = "referralBonusPending",
+    noteSold = "noteSold",
+    purchaseConfirmed = "purchaseConfirmed",
+    newCoupon = "newCoupon",
+    noteRemoved = "noteRemoved",
+    earningsCredited = "earningsCredited",
+    noteApproved = "noteApproved"
+}
+export enum PayoutStatus {
+    pending = "pending",
+    completed = "completed",
+    processing = "processing",
+    failed = "failed"
+}
+export enum TxType {
+    ReferralBonus = "ReferralBonus",
+    Withdrawal = "Withdrawal",
+    TopUp = "TopUp",
+    FeaturedListing = "FeaturedListing",
+    Purchase = "Purchase",
+    Earning = "Earning"
+}
+export enum UserRole {
+    admin = "admin",
+    user = "user",
+    guest = "guest"
+}
+export enum WithdrawalStatus {
+    pending = "pending",
+    approved = "approved",
+    rejected = "rejected"
+}
+export interface backendInterface {
+    activateCoupon(couponId: CouponId): Promise<{
+        __kind__: "ok";
+        ok: null;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    applyReferralCode(referrerCode: string): Promise<{
+        __kind__: "ok";
+        ok: null;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    approveNote(noteId: NoteId): Promise<void>;
+    approveReferralBonus(referrerId: UserId): Promise<void>;
+    approveWithdrawal(requestId: WithdrawalRequestId): Promise<{
+        __kind__: "ok";
+        ok: WithdrawalRequest;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    askAITutor(question: string): Promise<{
+        __kind__: "ok";
+        ok: string;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
+    canViewNote(noteId: NoteId): Promise<boolean>;
+    confirmPurchase(sessionId: string, noteId: NoteId): Promise<boolean>;
+    confirmWalletTopUp(sessionId: string): Promise<{
+        __kind__: "ok";
+        ok: WalletPublic;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    createCheckoutSession(items: Array<ShoppingItem>, successUrl: string, cancelUrl: string): Promise<string>;
+    createCoupon(input: CreateCouponInput): Promise<{
+        __kind__: "ok";
+        ok: CouponCodePublic;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    createNote(input: CreateNoteInput): Promise<NotePublic>;
+    createNoteCheckoutSession(noteId: NoteId, successUrl: string, cancelUrl: string): Promise<string>;
+    createNotesBulk(inputs: Array<CreateNoteInput>): Promise<{
+        __kind__: "ok";
+        ok: Array<NotePublic>;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    createRating(input: CreateRatingInput): Promise<RatingPublic>;
+    createWalletTopUpSession(amount: bigint): Promise<{
+        __kind__: "ok";
+        ok: {
+            url: string;
+            sessionId: string;
+        };
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    deactivateCoupon(couponId: CouponId): Promise<{
+        __kind__: "ok";
+        ok: null;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    deleteMyNotification(notifId: bigint): Promise<void>;
+    deleteNote(noteId: NoteId): Promise<void>;
+    featureMyNote(noteId: NoteId): Promise<{
+        __kind__: "ok";
+        ok: NotePublic;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    flagNote(input: FlagNoteInput): Promise<FlagReportPublic>;
+    getAdminStats(): Promise<AdminStats>;
+    getAllWithdrawals(): Promise<Array<WithdrawalRequest>>;
+    getAverageRating(noteId: NoteId): Promise<bigint | null>;
+    getCallerUserRole(): Promise<UserRole>;
+    getColleges(): Promise<Array<string>>;
+    getCommissionRecords(): Promise<Array<CommissionRecord>>;
+    getEarningTransactions(): Promise<Array<WalletTransaction>>;
+    getEarnings(): Promise<bigint>;
+    getExamTypeLabels(): Promise<Array<ExamTypeLabel>>;
+    getFeaturedNotes(): Promise<Array<NotePublic>>;
+    getFlagReports(): Promise<Array<FlagReportPublic>>;
+    getMyEarningsTrend(numWeeks: bigint): Promise<EarningsTrend>;
+    getMyNotifications(): Promise<Array<NotifPublic>>;
+    getMyPurchases(): Promise<Array<Purchase>>;
+    getMyReferralStats(): Promise<ReferralStats>;
+    getMyUnreadCount(): Promise<bigint>;
+    getMyWallet(): Promise<WalletPublic>;
+    getMyWithdrawalRequests(): Promise<Array<WithdrawalRequest>>;
+    getNoteById(noteId: NoteId): Promise<NotePublic | null>;
+    getNotesByCategory(examType: ExamType): Promise<Array<NotePublic>>;
+    getNotesByCollege(collegeName: string): Promise<Array<NotePublic>>;
+    getNotesByCourse(courseType: string): Promise<Array<NotePublic>>;
+    getPayoutSchedule(): Promise<Array<WithdrawalRequest>>;
+    getPendingWithdrawals(): Promise<Array<WithdrawalRequest>>;
+    getPlatformEarningsTrend(numWeeks: bigint): Promise<EarningsTrend>;
+    getPlatformSettings(): Promise<PlatformSettings>;
+    getPublicActiveCoupons(): Promise<Array<{
+        id: bigint;
+        expiresAt?: bigint;
+        code: string;
+        discountPercent: bigint;
+    }>>;
+    getRatingsForNote(noteId: NoteId): Promise<Array<RatingPublic>>;
+    getSellerNotes(sellerId: UserId): Promise<Array<NotePublic>>;
+    getSellerVerifiedAt(userId: UserId): Promise<Timestamp | null>;
+    getStripeSessionStatus(sessionId: string): Promise<StripeSessionStatus>;
+    getTransactionHistory(): Promise<Array<WalletTransaction>>;
+    getUserByReferralCode(code: string): Promise<UserId | null>;
+    isCallerAdmin(): Promise<boolean>;
+    isSellerVerified(userId: UserId): Promise<boolean>;
+    isStripeConfigured(): Promise<boolean>;
+    listAllCoupons(): Promise<Array<CouponCodePublic>>;
+    listAllUsers(input: ListUsersInput): Promise<Array<UserRecord>>;
+    listNotes(filter: NoteFilter): Promise<Array<NotePublic>>;
+    markAllNotificationsRead(): Promise<void>;
+    markNoteFeatured(noteId: NoteId, isFeatured: boolean): Promise<void>;
+    markNotificationRead(notifId: bigint): Promise<void>;
+    markPayoutCompleted(withdrawalId: WithdrawalRequestId): Promise<{
+        __kind__: "ok";
+        ok: WithdrawalRequest;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    markPayoutFailed(withdrawalId: WithdrawalRequestId, reason: string): Promise<{
+        __kind__: "ok";
+        ok: WithdrawalRequest;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    purchaseNote(noteId: NoteId): Promise<PurchaseResult>;
+    purchaseWithCoupon(noteId: NoteId, couponCode: string): Promise<PurchaseResult>;
+    reinstateUser(targetUserId: UserId): Promise<void>;
+    rejectWithdrawal(requestId: WithdrawalRequestId, reason: string): Promise<{
+        __kind__: "ok";
+        ok: WithdrawalRequest;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    removeNote(noteId: NoteId): Promise<void>;
+    reportFlag(input: FlagNoteInput): Promise<FlagReportPublic>;
+    requestWithdrawal(amount: bigint, bankAccountDetails: BankAccountDetails | null): Promise<{
+        __kind__: "ok";
+        ok: WithdrawalRequest;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    resolveFlag(flagId: FlagReportId, approve: boolean): Promise<void>;
+    resolveFlagReport(flagId: FlagReportId, approve: boolean): Promise<void>;
+    sendBroadcastNotification(title: string, message: string): Promise<void>;
+    setStripeConfiguration(config: StripeConfiguration): Promise<void>;
+    submitFlagReport(input: FlagNoteInput): Promise<FlagReportPublic>;
+    suspendUser(targetUserId: UserId): Promise<void>;
+    transform(input: TransformationInput): Promise<TransformationOutput>;
+    unverifySeller(userId: UserId): Promise<void>;
+    updateCommissionRate(newRate: bigint): Promise<PlatformSettings>;
+    updateNote(input: UpdateNoteInput): Promise<NotePublic>;
+    validateCoupon(code: string, noteId: NoteId): Promise<CouponValidationResult>;
+    verifySeller(userId: UserId): Promise<void>;
+}

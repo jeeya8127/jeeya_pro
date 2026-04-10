@@ -1,0 +1,624 @@
+type http_request_result = 
+ record {
+   body: blob;
+   headers: vec http_header;
+   status: nat;
+ };
+type http_header = 
+ record {
+   name: text;
+   value: text;
+ };
+type _ImmutableObjectStorageRefillResult = 
+ record {
+   success: opt bool;
+   topped_up_amount: opt nat;
+ };
+type _ImmutableObjectStorageRefillInformation = record {
+                                                  proposed_top_up_amount:
+                                                   opt nat;};
+type _ImmutableObjectStorageCreateCertificateResult = 
+ record {
+   blob_hash: text;
+   method: text;
+ };
+type WithdrawalStatus = 
+ variant {
+   approved;
+   pending;
+   rejected;
+ };
+type WithdrawalRequestId = nat;
+type WithdrawalRequest = 
+ record {
+   adminNote: opt text;
+   amount: nat;
+   bankAccountDetails: opt BankAccountDetails;
+   finalPayout: opt nat;
+   id: WithdrawalRequestId;
+   payoutCompletedAt: opt Timestamp;
+   payoutFailureReason: opt text;
+   payoutScheduledAt: opt Timestamp;
+   payoutStatus: PayoutStatus;
+   processedAt: opt Timestamp;
+   requestedAt: Timestamp;
+   status: WithdrawalStatus;
+   userId: UserId;
+ };
+type WalletTransaction = 
+ record {
+   amount: nat;
+   description: text;
+   id: TransactionId;
+   timestamp: Timestamp;
+   txType: TxType;
+   userId: UserId;
+ };
+type WalletPublic = 
+ record {
+   balance: nat;
+   lastUpdated: Timestamp;
+   userId: UserId;
+ };
+type UserRole = 
+ variant {
+   admin;
+   guest;
+   user;
+ };
+type UserRecord = 
+ record {
+   isSuspended: bool;
+   joinedAt: Timestamp;
+   notesCount: nat;
+   purchasesCount: nat;
+   role: text;
+   userId: UserId;
+ };
+type UserId = principal;
+type UpdateNoteInput = 
+ record {
+   collegeName: opt text;
+   courseType: opt text;
+   description: opt text;
+   examType: opt ExamType;
+   fileId: opt ExternalBlob;
+   id: NoteId;
+   isActive: opt bool;
+   price: opt nat;
+   subject: opt text;
+   title: opt text;
+ };
+type TxType = 
+ variant {
+   Earning;
+   FeaturedListing;
+   Purchase;
+   ReferralBonus;
+   TopUp;
+   Withdrawal;
+ };
+type TransformationOutput = 
+ record {
+   body: blob;
+   headers: vec http_header;
+   status: nat;
+ };
+type TransformationInput = 
+ record {
+   context: blob;
+   response: http_request_result;
+ };
+type TransactionId = nat;
+type Timestamp = int;
+type StripeSessionStatus = 
+ variant {
+   completed: record {
+                response: text;
+                userPrincipal: opt text;
+              };
+   failed: record {error: text;};
+ };
+type StripeConfiguration = 
+ record {
+   allowedCountries: vec text;
+   secretKey: text;
+ };
+type ShoppingItem = 
+ record {
+   currency: text;
+   priceInCents: nat;
+   productDescription: text;
+   productName: text;
+   quantity: nat;
+ };
+type ReferralStats = 
+ record {
+   inviteLink: text;
+   recentReferrals:
+    vec record {
+          joinDate: Timestamp;
+          name: text;
+          userId: UserId;
+        };
+   referralCode: text;
+   totalBonusEarned: nat;
+   totalReferrals: nat;
+ };
+type RatingPublic = 
+ record {
+   createdAt: Timestamp;
+   id: RatingId;
+   noteId: NoteId;
+   raterId: UserId;
+   review: text;
+   score: nat;
+ };
+type RatingId = nat;
+type PurchaseResult = 
+ variant {
+   alreadyPurchased;
+   couponInvalid: text;
+   insufficientBalance;
+   notApproved;
+   noteNotFound;
+   ok: Purchase;
+   selfPurchase;
+ };
+type PurchaseId = nat;
+type Purchase = 
+ record {
+   buyerId: UserId;
+   couponCode: opt text;
+   id: PurchaseId;
+   noteId: NoteId;
+   originalPrice: nat;
+   paidAmount: nat;
+   purchasedAt: Timestamp;
+   stripePaymentId: text;
+ };
+type PlatformSettings = 
+ record {
+   commissionRate: nat;
+   maintenanceMode: bool;
+ };
+type PayoutStatus = 
+ variant {
+   completed;
+   failed;
+   pending;
+   processing;
+ };
+type NotifType = 
+ variant {
+   earningsCredited;
+   newCoupon;
+   noteApproved;
+   noteRemoved;
+   noteSold;
+   purchaseConfirmed;
+   referralBonusApproved;
+   referralBonusPending;
+   withdrawalApproved;
+   withdrawalRejected;
+ };
+type NotifPublic = 
+ record {
+   createdAt: Timestamp;
+   id: nat;
+   isRead: bool;
+   message: text;
+   notifType: NotifType;
+   title: text;
+   userId: UserId;
+ };
+type NotePublic = 
+ record {
+   collegeName: opt text;
+   courseType: opt text;
+   createdAt: Timestamp;
+   description: text;
+   examType: ExamType;
+   featureExpiryTimestamp: opt Timestamp;
+   fileId: ExternalBlob;
+   flagged: bool;
+   id: NoteId;
+   isActive: bool;
+   isFeatured: bool;
+   price: nat;
+   salesCount: nat;
+   sellerId: UserId;
+   subject: text;
+   title: text;
+ };
+type NoteId = nat;
+type NoteFilter = 
+ record {
+   collegeName: opt text;
+   courseType: opt text;
+   examType: opt ExamType;
+   featuredOnly: opt bool;
+   maxPrice: opt nat;
+   minPrice: opt nat;
+   subject: opt text;
+ };
+type ListUsersInput = 
+ record {
+   limit: nat;
+   offset: nat;
+ };
+type FlagReportPublic = 
+ record {
+   createdAt: Timestamp;
+   id: FlagReportId;
+   noteId: NoteId;
+   reason: text;
+   reporterId: UserId;
+   resolved: bool;
+ };
+type FlagReportId = nat;
+type FlagNoteInput = 
+ record {
+   noteId: NoteId;
+   reason: text;
+ };
+type ExternalBlob = blob;
+type ExamTypeLabel = 
+ record {
+   category: text;
+   displayName: text;
+   examType: ExamType;
+ };
+type ExamType = 
+ variant {
+   AIIMS;
+   APEAMCET;
+   APPSC;
+   APSC;
+   Animation;
+   AssamCEE;
+   BA;
+   BAerospaceEng;
+   BArch;
+   BAutomobileEng;
+   BBA;
+   BBiotech;
+   BCA;
+   BCECE;
+   BChemicalEng;
+   BCivilEng;
+   BCom;
+   BDS;
+   BEd;
+   BElectricalEng;
+   BElectronicsEng;
+   BITEng;
+   BMechanicalEng;
+   BPSC;
+   BPharm;
+   BSc;
+   BTech;
+   Banking;
+   Boards;
+   CAT;
+   CBSEBoard;
+   CDS;
+   CGPET;
+   CGPSC;
+   CLAT;
+   FashionDesign;
+   GATE;
+   GCET;
+   GMAT;
+   GPSC;
+   GRE;
+   GUJCET;
+   GoaPSC;
+   HPCET;
+   HPPSC;
+   HaryanaHSTES;
+   HaryanaPSC;
+   HotelManagement;
+   ICSEBoard;
+   International;
+   JCECE;
+   JEE;
+   JKCET;
+   JKPSC;
+   JPSC;
+   KCET;
+   KEAM;
+   KPSC;
+   LLB;
+   LLM;
+   MA;
+   MAT;
+   MBA;
+   MBBS;
+   MCA;
+   MCivilEng;
+   MCom;
+   MEd;
+   MElectricalEng;
+   MHTCET;
+   MMechanicalEng;
+   MPPET;
+   MPPSC;
+   MPSC;
+   MPharm;
+   MSc;
+   MTech;
+   MaharashtraBoard;
+   ManipurPSC;
+   MassCommunication;
+   MeghalayaPSC;
+   MizoramPSC;
+   NDA;
+   NEET;
+   NagalandPSC;
+   Nursing;
+   OJEE;
+   OPSC;
+   PPSC;
+   RPSC;
+   Railway;
+   SSC;
+   SikkimPSC;
+   StateBoardsClass10;
+   StateBoardsClass12;
+   TNEA;
+   TNPSC;
+   TSEAMCET;
+   TripuraPSC;
+   UPPSC;
+   UPSC;
+   UPSEE;
+   UttarakhandPSC;
+   WBCS;
+   WBJEE;
+ };
+type EarningsTrend = 
+ record {
+   periods: vec EarningsPeriod;
+   totalEarned: nat;
+ };
+type EarningsPeriod = 
+ record {
+   amount: nat;
+   periodLabel: text;
+   weekEnd: int;
+   weekStart: int;
+ };
+type CreateRatingInput = 
+ record {
+   noteId: NoteId;
+   review: text;
+   score: nat;
+ };
+type CreateNoteInput = 
+ record {
+   collegeName: opt text;
+   courseType: opt text;
+   description: text;
+   examType: ExamType;
+   fileId: ExternalBlob;
+   price: nat;
+   subject: text;
+   title: text;
+ };
+type CreateCouponInput = 
+ record {
+   code: text;
+   discountPercent: nat;
+   expiryTimestamp: opt Timestamp;
+   maxUses: nat;
+ };
+type CouponValidationResult = 
+ record {
+   discountPercent: nat;
+   finalPrice: nat;
+   message: text;
+   valid: bool;
+ };
+type CouponId = nat;
+type CouponCodePublic = 
+ record {
+   code: text;
+   createdAt: Timestamp;
+   createdBy: UserId;
+   discountPercent: nat;
+   expiryTimestamp: opt Timestamp;
+   id: CouponId;
+   isActive: bool;
+   maxUses: nat;
+   usedCount: nat;
+ };
+type CommissionRecord = 
+ record {
+   buyerId: UserId;
+   commissionAmount: nat;
+   noteId: NoteId;
+   purchaseId: PurchaseId;
+   recordedAt: Timestamp;
+   saleAmount: nat;
+   sellerAmount: nat;
+   sellerId: UserId;
+ };
+type BankAccountDetails = 
+ record {
+   accountHolderName: text;
+   accountNumber: text;
+   bankName: text;
+   ifscCode: text;
+ };
+type AdminStats = 
+ record {
+   activeUsers: nat;
+   commissionRate: nat;
+   pendingWithdrawals: nat;
+   totalCommission: nat;
+   totalNotes: nat;
+   totalRevenue: nat;
+   totalSales: nat;
+   totalUsers: nat;
+ };
+service : {
+  _immutableObjectStorageBlobsAreLive: (hashes: vec blob) -> (vec bool) query;
+  _immutableObjectStorageBlobsToDelete: () -> (vec blob) query;
+  _immutableObjectStorageConfirmBlobDeletion: (blobs: vec blob) -> ();
+  _immutableObjectStorageCreateCertificate: (blobHash: text) ->
+   (_ImmutableObjectStorageCreateCertificateResult);
+  _immutableObjectStorageRefillCashier: (refillInformation:
+   opt _ImmutableObjectStorageRefillInformation) ->
+   (_ImmutableObjectStorageRefillResult);
+  _immutableObjectStorageUpdateGatewayPrincipals: () -> ();
+  _initializeAccessControl: () -> ();
+  activateCoupon: (couponId: CouponId) -> (variant {
+                                             err: text;
+                                             ok;
+                                           });
+  applyReferralCode: (referrerCode: text) -> (variant {
+                                                err: text;
+                                                ok;
+                                              });
+  approveNote: (noteId: NoteId) -> ();
+  approveReferralBonus: (referrerId: UserId) -> ();
+  approveWithdrawal: (requestId: WithdrawalRequestId) ->
+   (variant {
+      err: text;
+      ok: WithdrawalRequest;
+    });
+  askAITutor: (question: text) -> (variant {
+                                     err: text;
+                                     ok: text;
+                                   });
+  assignCallerUserRole: (user: principal, role: UserRole) -> ();
+  canViewNote: (noteId: NoteId) -> (bool) query;
+  confirmPurchase: (sessionId: text, noteId: NoteId) -> (bool);
+  confirmWalletTopUp: (sessionId: text) ->
+   (variant {
+      err: text;
+      ok: WalletPublic;
+    });
+  createCheckoutSession: (items: vec ShoppingItem, successUrl: text,
+   cancelUrl: text) -> (text);
+  createCoupon: (input: CreateCouponInput) ->
+   (variant {
+      err: text;
+      ok: CouponCodePublic;
+    });
+  createNote: (input: CreateNoteInput) -> (NotePublic);
+  createNoteCheckoutSession: (noteId: NoteId, successUrl: text, cancelUrl:
+   text) -> (text);
+  createNotesBulk: (inputs: vec CreateNoteInput) ->
+   (variant {
+      err: text;
+      ok: vec NotePublic;
+    });
+  createRating: (input: CreateRatingInput) -> (RatingPublic);
+  createWalletTopUpSession: (amount: nat) ->
+   (variant {
+      err: text;
+      ok: record {
+            sessionId: text;
+            url: text;
+          };
+    });
+  deactivateCoupon: (couponId: CouponId) -> (variant {
+                                               err: text;
+                                               ok;
+                                             });
+  deleteMyNotification: (notifId: nat) -> ();
+  deleteNote: (noteId: NoteId) -> ();
+  featureMyNote: (noteId: NoteId) -> (variant {
+                                        err: text;
+                                        ok: NotePublic;
+                                      });
+  flagNote: (input: FlagNoteInput) -> (FlagReportPublic);
+  getAdminStats: () -> (AdminStats) query;
+  getAllWithdrawals: () -> (vec WithdrawalRequest) query;
+  getAverageRating: (noteId: NoteId) -> (opt nat) query;
+  getCallerUserRole: () -> (UserRole) query;
+  getColleges: () -> (vec text) query;
+  getCommissionRecords: () -> (vec CommissionRecord) query;
+  getEarningTransactions: () -> (vec WalletTransaction) query;
+  getEarnings: () -> (nat) query;
+  getExamTypeLabels: () -> (vec ExamTypeLabel) query;
+  getFeaturedNotes: () -> (vec NotePublic) query;
+  getFlagReports: () -> (vec FlagReportPublic) query;
+  getMyEarningsTrend: (numWeeks: nat) -> (EarningsTrend);
+  getMyNotifications: () -> (vec NotifPublic) query;
+  getMyPurchases: () -> (vec Purchase) query;
+  getMyReferralStats: () -> (ReferralStats) query;
+  getMyUnreadCount: () -> (nat) query;
+  getMyWallet: () -> (WalletPublic) query;
+  getMyWithdrawalRequests: () -> (vec WithdrawalRequest) query;
+  getNoteById: (noteId: NoteId) -> (opt NotePublic) query;
+  getNotesByCategory: (examType: ExamType) -> (vec NotePublic) query;
+  getNotesByCollege: (collegeName: text) -> (vec NotePublic) query;
+  getNotesByCourse: (courseType: text) -> (vec NotePublic) query;
+  getPayoutSchedule: () -> (vec WithdrawalRequest) query;
+  getPendingWithdrawals: () -> (vec WithdrawalRequest) query;
+  getPlatformEarningsTrend: (numWeeks: nat) -> (EarningsTrend);
+  getPlatformSettings: () -> (PlatformSettings) query;
+  getPublicActiveCoupons: () ->
+   (vec record {
+          code: text;
+          discountPercent: nat;
+          expiresAt: opt int;
+          id: nat;
+        }) query;
+  getRatingsForNote: (noteId: NoteId) -> (vec RatingPublic) query;
+  getSellerNotes: (sellerId: UserId) -> (vec NotePublic) query;
+  getSellerVerifiedAt: (userId: UserId) -> (opt Timestamp) query;
+  getStripeSessionStatus: (sessionId: text) -> (StripeSessionStatus);
+  getTransactionHistory: () -> (vec WalletTransaction) query;
+  getUserByReferralCode: (code: text) -> (opt UserId) query;
+  isCallerAdmin: () -> (bool) query;
+  isSellerVerified: (userId: UserId) -> (bool) query;
+  isStripeConfigured: () -> (bool) query;
+  listAllCoupons: () -> (vec CouponCodePublic) query;
+  listAllUsers: (input: ListUsersInput) -> (vec UserRecord) query;
+  listNotes: (filter: NoteFilter) -> (vec NotePublic) query;
+  markAllNotificationsRead: () -> ();
+  markNoteFeatured: (noteId: NoteId, isFeatured: bool) -> ();
+  markNotificationRead: (notifId: nat) -> ();
+  markPayoutCompleted: (withdrawalId: WithdrawalRequestId) ->
+   (variant {
+      err: text;
+      ok: WithdrawalRequest;
+    });
+  markPayoutFailed: (withdrawalId: WithdrawalRequestId, reason: text) ->
+   (variant {
+      err: text;
+      ok: WithdrawalRequest;
+    });
+  purchaseNote: (noteId: NoteId) -> (PurchaseResult);
+  purchaseWithCoupon: (noteId: NoteId, couponCode: text) -> (PurchaseResult);
+  reinstateUser: (targetUserId: UserId) -> ();
+  rejectWithdrawal: (requestId: WithdrawalRequestId, reason: text) ->
+   (variant {
+      err: text;
+      ok: WithdrawalRequest;
+    });
+  removeNote: (noteId: NoteId) -> ();
+  reportFlag: (input: FlagNoteInput) -> (FlagReportPublic);
+  requestWithdrawal: (amount: nat, bankAccountDetails:
+   opt BankAccountDetails) -> (variant {
+                                 err: text;
+                                 ok: WithdrawalRequest;
+                               });
+  resolveFlag: (flagId: FlagReportId, approve: bool) -> ();
+  resolveFlagReport: (flagId: FlagReportId, approve: bool) -> ();
+  sendBroadcastNotification: (title: text, message: text) -> ();
+  setStripeConfiguration: (config: StripeConfiguration) -> ();
+  submitFlagReport: (input: FlagNoteInput) -> (FlagReportPublic);
+  suspendUser: (targetUserId: UserId) -> ();
+  transform: (input: TransformationInput) -> (TransformationOutput) query;
+  unverifySeller: (userId: UserId) -> ();
+  updateCommissionRate: (newRate: nat) -> (PlatformSettings);
+  updateNote: (input: UpdateNoteInput) -> (NotePublic);
+  validateCoupon: (code: text, noteId: NoteId) ->
+   (CouponValidationResult) query;
+  verifySeller: (userId: UserId) -> ();
+}
