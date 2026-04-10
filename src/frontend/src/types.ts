@@ -1,13 +1,17 @@
 import type { Principal } from "@icp-sdk/core/principal";
 import {
   ExamType,
+  NoteApprovalStatus,
   PayoutStatus,
   TxType,
   UserRole,
-  WithdrawalStatus,
 } from "./backend";
 
-export { ExamType, PayoutStatus, TxType, UserRole, WithdrawalStatus };
+// WithdrawalStatus maps to the same enum as NoteApprovalStatus (pending/approved/rejected)
+export const WithdrawalStatus = NoteApprovalStatus;
+export type WithdrawalStatus = NoteApprovalStatus;
+
+export { ExamType, NoteApprovalStatus, PayoutStatus, TxType, UserRole };
 export type { Principal };
 
 // ─── Wallet Types ─────────────────────────────────────────────────────────────

@@ -1,9 +1,16 @@
-import type { NotePublic } from "@/backend";
+import type { NotePublic, SellerReputationPublic } from "@/backend";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BookOpen, Eye, ShoppingCart, Star } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  Eye,
+  Shield,
+  ShoppingCart,
+  Star,
+} from "lucide-react";
 import { ExamBadge } from "./ExamBadge";
 import { PriceTag } from "./PriceTag";
 import { SubjectBadge } from "./SubjectBadge";
@@ -13,30 +20,9 @@ interface NoteCardProps {
   onAddToCart?: (noteId: bigint) => void;
   isPurchased?: boolean;
   sellerVerified?: boolean;
+  sellerReputation?: SellerReputationPublic | null;
   className?: string;
   "data-ocid"?: string;
-}
-
-const STAR_IDS = ["star-1", "star-2", "star-3", "star-4", "star-5"];
-const STAR_FILLED = [true, true, true, true, false];
-
-function StarRating({ count }: { count: number }) {
-  return (
-    <div className="flex items-center gap-1">
-      {STAR_IDS.map((id, i) => (
-        <Star
-          key={id}
-          className={cn(
-            "w-3.5 h-3.5",
-            STAR_FILLED[i]
-              ? "fill-accent text-accent"
-              : "text-muted-foreground",
-          )}
-        />
-      ))}
-      <span className="text-xs text-muted-foreground ml-1">({count})</span>
-    </div>
-  );
 }
 
 export function NoteCard({
@@ -44,11 +30,20 @@ export function NoteCard({
   onAddToCart,
   isPurchased = false,
   sellerVerified = false,
+  sellerReputation = null,
   className,
   "data-ocid": dataOcid,
 }: NoteCardProps) {
   const sellerShort = note.sellerId.toText().slice(0, 8);
   const navigate = useNavigate();
+
+  const hasReputation =
+    sellerReputation !== null &&
+    sellerReputation !== undefined &&
+    Number(sellerReputation.totalRatings) > 0;
+
+  const avgRating = hasReputation ? sellerReputation!.avgRating : null;
+  const hasReputationWarning = sellerReputation?.hasWarning === true;
 
   return (
     <article
@@ -57,6 +52,7 @@ export function NoteCard({
         "group relative rounded-xl border border-border bg-card shadow-subtle",
         "hover:shadow-card transition-smooth hover:-translate-y-0.5",
         "flex flex-col overflow-hidden",
+        hasReputationWarning && "border-amber-300/60 dark:border-amber-600/40",
         className,
       )}
     >
@@ -69,14 +65,27 @@ export function NoteCard({
         </div>
       )}
 
-      {/* Flagged indicator */}
-      {note.flagged && (
+      {/* Review with Caution warning badge */}
+      {hasReputationWarning && (
         <div
           className={cn(
-            "absolute z-10",
-            note.isFeatured ? "top-2 right-2" : "top-2 right-2",
+            "absolute z-10 top-2",
+            note.isFeatured ? "right-2" : "right-2",
           )}
         >
+          <Badge
+            className="bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-600/40 text-xs px-1.5 py-0.5 gap-1 font-semibold"
+            data-ocid="seller-reputation-warning"
+          >
+            <AlertTriangle className="w-3 h-3" />
+            Review with Caution
+          </Badge>
+        </div>
+      )}
+
+      {/* Flagged indicator */}
+      {note.flagged && !hasReputationWarning && (
+        <div className="absolute z-10 top-2 right-2">
           <Badge variant="destructive" className="text-xs px-1.5 py-0.5">
             Flagged
           </Badge>
@@ -87,7 +96,7 @@ export function NoteCard({
       <div
         className={cn(
           "p-4 flex flex-col gap-3 flex-1",
-          note.isFeatured && "pt-8",
+          (note.isFeatured || hasReputationWarning) && "pt-8",
         )}
       >
         {/* Badges */}
@@ -107,29 +116,49 @@ export function NoteCard({
         </p>
 
         {/* Seller info */}
-        <div className="flex items-center gap-2 mt-auto pt-1">
+        <div className="flex items-center gap-2 mt-auto pt-1 flex-wrap">
           <div className="w-6 h-6 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
             <BookOpen className="w-3 h-3 text-primary" />
           </div>
-          <span className="text-xs text-muted-foreground truncate min-w-0">
+          {/* Seller name — blue per platform preference */}
+          <Link
+            to="/note/$id"
+            params={{ id: note.id.toString() }}
+            className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline truncate min-w-0"
+            data-ocid="note-card-seller-link"
+          >
             {sellerShort}…
-          </span>
+          </Link>
+
           {sellerVerified && (
             <span
               className="inline-flex items-center gap-0.5 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:bg-blue-900/20 dark:border-blue-700 dark:text-blue-400 shrink-0"
               data-ocid="seller-verified-badge"
               title="Verified Seller"
             >
-              ✓ Verified
+              <Shield className="w-3 h-3" />
+              Verified
             </span>
           )}
-          <span className="text-xs text-muted-foreground ml-auto shrink-0">
-            {Number(note.salesCount)} sold
-          </span>
-        </div>
 
-        {/* Rating */}
-        <StarRating count={Number(note.salesCount)} />
+          {/* Seller reputation score */}
+          {hasReputation && avgRating !== null && (
+            <span
+              className="inline-flex items-center gap-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400 shrink-0 ml-auto"
+              data-ocid="seller-reputation-score"
+              title={`${avgRating.toFixed(1)} average rating from ${Number(sellerReputation!.totalRatings)} ratings`}
+            >
+              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+              {avgRating.toFixed(1)}
+            </span>
+          )}
+
+          {!hasReputation && (
+            <span className="text-xs text-muted-foreground ml-auto shrink-0">
+              {Number(note.salesCount)} sold
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Footer */}

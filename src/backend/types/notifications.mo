@@ -12,6 +12,10 @@ module {
     #noteRemoved;
     #referralBonusPending;
     #referralBonusApproved;
+    #disputeApproved;
+    #disputeRejected;
+    #disputeFiled;
+    #noteRejected;
   };
 
   public type Notification = {

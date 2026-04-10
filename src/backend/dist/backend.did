@@ -132,6 +132,22 @@ type ShoppingItem =
    productName: text;
    quantity: nat;
  };
+type SellerReputationPublic = 
+ record {
+   avgRating: float64;
+   disputeCount: nat;
+   hasWarning: bool;
+   lastCalculated: Timestamp;
+   sellerId: UserId;
+   successfulDisputeCount: nat;
+   totalRatings: nat;
+ };
+type ResolveDisputeInput = 
+ record {
+   adminDecision: text;
+   disputeId: DisputeId;
+   status: DisputeStatus;
+ };
 type ReferralStats = 
  record {
    inviteLink: text;
@@ -191,9 +207,13 @@ type PayoutStatus =
  };
 type NotifType = 
  variant {
+   disputeApproved;
+   disputeFiled;
+   disputeRejected;
    earningsCredited;
    newCoupon;
    noteApproved;
+   noteRejected;
    noteRemoved;
    noteSold;
    purchaseConfirmed;
@@ -212,8 +232,15 @@ type NotifPublic =
    title: text;
    userId: UserId;
  };
+type NoteRejection = 
+ record {
+   noteId: NoteId;
+   reason: text;
+   rejectedAt: Timestamp;
+ };
 type NotePublic = 
  record {
+   approvalStatus: NoteApprovalStatus;
    collegeName: opt text;
    courseType: opt text;
    createdAt: Timestamp;
@@ -226,6 +253,7 @@ type NotePublic =
    isActive: bool;
    isFeatured: bool;
    price: nat;
+   rejectionReason: opt text;
    salesCount: nat;
    sellerId: UserId;
    subject: text;
@@ -242,11 +270,27 @@ type NoteFilter =
    minPrice: opt nat;
    subject: opt text;
  };
+type NoteApprovalStatus = 
+ variant {
+   approved;
+   pending;
+   rejected;
+ };
 type ListUsersInput = 
  record {
    limit: nat;
    offset: nat;
  };
+type FraudAlertPublic = 
+ record {
+   createdAt: Timestamp;
+   disputeCount: nat;
+   id: FraudAlertId;
+   reason: text;
+   resolved: bool;
+   sellerId: UserId;
+ };
+type FraudAlertId = nat;
 type FlagReportPublic = 
  record {
    createdAt: Timestamp;
@@ -389,6 +433,37 @@ type EarningsPeriod =
    weekEnd: int;
    weekStart: int;
  };
+type DisputeStatus = 
+ variant {
+   approved;
+   pending;
+   rejected;
+ };
+type DisputeReason = 
+ variant {
+   notAsDescribed;
+   other;
+   plagiarized;
+   poorQuality;
+   technicalIssues;
+ };
+type DisputePublic = 
+ record {
+   adminDecision: opt text;
+   buyerId: UserId;
+   buyerMessage: text;
+   createdAt: Timestamp;
+   description: text;
+   id: DisputeId;
+   noteId: NoteId;
+   purchaseId: PurchaseId;
+   reason: DisputeReason;
+   resolvedAt: opt Timestamp;
+   sellerId: UserId;
+   sellerResponse: opt text;
+   status: DisputeStatus;
+ };
+type DisputeId = nat;
 type CreateRatingInput = 
  record {
    noteId: NoteId;
@@ -405,6 +480,14 @@ type CreateNoteInput =
    price: nat;
    subject: text;
    title: text;
+ };
+type CreateDisputeInput = 
+ record {
+   buyerMessage: text;
+   description: text;
+   noteId: NoteId;
+   purchaseId: PurchaseId;
+   reason: DisputeReason;
  };
 type CreateCouponInput = 
  record {
@@ -477,6 +560,13 @@ service : {
                                              err: text;
                                              ok;
                                            });
+  adminCreateFraudAlert: (sellerId: UserId, reason: text, disputeCount:
+   nat) -> (FraudAlertPublic);
+  adminListAllDisputes: () -> (vec DisputePublic) query;
+  adminListFraudAlerts: (resolvedOnly: opt bool) ->
+   (vec FraudAlertPublic) query;
+  adminResolveDispute: (input: ResolveDisputeInput) -> (bool);
+  adminResolveFraudAlert: (alertId: FraudAlertId) -> (bool);
   applyReferralCode: (referrerCode: text) -> (variant {
                                                 err: text;
                                                 ok;
@@ -507,6 +597,8 @@ service : {
       err: text;
       ok: CouponCodePublic;
     });
+  createDispute: (input: CreateDisputeInput, sellerId: UserId) ->
+   (DisputePublic);
   createNote: (input: CreateNoteInput) -> (NotePublic);
   createNoteCheckoutSession: (noteId: NoteId, successUrl: text, cancelUrl:
    text) -> (text);
@@ -541,11 +633,13 @@ service : {
   getCallerUserRole: () -> (UserRole) query;
   getColleges: () -> (vec text) query;
   getCommissionRecords: () -> (vec CommissionRecord) query;
+  getDisputesAgainstMe: () -> (vec DisputePublic) query;
   getEarningTransactions: () -> (vec WalletTransaction) query;
   getEarnings: () -> (nat) query;
   getExamTypeLabels: () -> (vec ExamTypeLabel) query;
   getFeaturedNotes: () -> (vec NotePublic) query;
   getFlagReports: () -> (vec FlagReportPublic) query;
+  getMyDisputes: () -> (vec DisputePublic) query;
   getMyEarningsTrend: (numWeeks: nat) -> (EarningsTrend);
   getMyNotifications: () -> (vec NotifPublic) query;
   getMyPurchases: () -> (vec Purchase) query;
@@ -554,10 +648,12 @@ service : {
   getMyWallet: () -> (WalletPublic) query;
   getMyWithdrawalRequests: () -> (vec WithdrawalRequest) query;
   getNoteById: (noteId: NoteId) -> (opt NotePublic) query;
+  getNoteRejection: (noteId: NoteId) -> (opt NoteRejection) query;
   getNotesByCategory: (examType: ExamType) -> (vec NotePublic) query;
   getNotesByCollege: (collegeName: text) -> (vec NotePublic) query;
   getNotesByCourse: (courseType: text) -> (vec NotePublic) query;
   getPayoutSchedule: () -> (vec WithdrawalRequest) query;
+  getPendingNotes: () -> (vec NotePublic) query;
   getPendingWithdrawals: () -> (vec WithdrawalRequest) query;
   getPlatformEarningsTrend: (numWeeks: nat) -> (EarningsTrend);
   getPlatformSettings: () -> (PlatformSettings) query;
@@ -570,6 +666,7 @@ service : {
         }) query;
   getRatingsForNote: (noteId: NoteId) -> (vec RatingPublic) query;
   getSellerNotes: (sellerId: UserId) -> (vec NotePublic) query;
+  getSellerReputation: (sellerId: UserId) -> (SellerReputationPublic) query;
   getSellerVerifiedAt: (userId: UserId) -> (opt Timestamp) query;
   getStripeSessionStatus: (sessionId: text) -> (StripeSessionStatus);
   getTransactionHistory: () -> (vec WalletTransaction) query;
@@ -579,6 +676,7 @@ service : {
   isStripeConfigured: () -> (bool) query;
   listAllCoupons: () -> (vec CouponCodePublic) query;
   listAllUsers: (input: ListUsersInput) -> (vec UserRecord) query;
+  listMyNotes: () -> (vec NotePublic) query;
   listNotes: (filter: NoteFilter) -> (vec NotePublic) query;
   markAllNotificationsRead: () -> ();
   markNoteFeatured: (noteId: NoteId, isFeatured: bool) -> ();
@@ -596,6 +694,7 @@ service : {
   purchaseNote: (noteId: NoteId) -> (PurchaseResult);
   purchaseWithCoupon: (noteId: NoteId, couponCode: text) -> (PurchaseResult);
   reinstateUser: (targetUserId: UserId) -> ();
+  rejectNote: (noteId: NoteId, reason: text) -> ();
   rejectWithdrawal: (requestId: WithdrawalRequestId, reason: text) ->
    (variant {
       err: text;
@@ -610,6 +709,12 @@ service : {
                                });
   resolveFlag: (flagId: FlagReportId, approve: bool) -> ();
   resolveFlagReport: (flagId: FlagReportId, approve: bool) -> ();
+  respondToDispute: (disputeId: DisputeId, response: text) -> (bool);
+  resubmitNote: (noteId: NoteId) -> (variant {
+                                       err: text;
+                                       ok: NotePublic;
+                                     });
+  sellerHasReputationWarning: (sellerId: UserId) -> (bool) query;
   sendBroadcastNotification: (title: text, message: text) -> ();
   setStripeConfiguration: (config: StripeConfiguration) -> ();
   submitFlagReport: (input: FlagNoteInput) -> (FlagReportPublic);

@@ -9,7 +9,9 @@ import PurchaseTypes "../types/purchases";
 import WalletTypes "../types/wallet";
 import AdminLib "../lib/admin";
 import WalletLib "../lib/wallet";
+import NotesLib "../lib/notes";
 import NotificationsLib "../lib/notifications";
+import DisputesLib "../lib/disputes-reputation-alerts";
 
 mixin (
   accessControlState : AccessControl.AccessControlState,
@@ -19,6 +21,8 @@ mixin (
   walletState : WalletLib.State,
   notificationsState : NotificationsLib.State,
   verifiedSellers : Map.Map<Common.UserId, Common.Timestamp>,
+  notesState : NotesLib.State,
+  disputesState : DisputesLib.State,
 ) {
   // Return aggregated platform stats (admin only)
   public query ({ caller }) func getAdminStats() : async AdminTypes.AdminStats {
@@ -54,7 +58,7 @@ mixin (
     AdminLib.reinstateUser(adminState, targetUserId);
   };
 
-  // Approve a note — sets isActive = true (admin only)
+  // Approve a note — sets isActive = true, approvalStatus = #approved (admin only)
   public shared ({ caller }) func approveNote(noteId : Common.NoteId) : async () {
     if (not AccessControl.isAdmin(accessControlState, caller)) {
       Runtime.trap("Unauthorized: Only admins can approve notes");
@@ -63,6 +67,8 @@ mixin (
       case (null) Runtime.trap("Note not found");
       case (?note) {
         note.isActive := true;
+        note.approvalStatus := #approved;
+        note.rejectionReason := null;
         // Notify the note author
         NotificationsLib.createNotification(
           notificationsState,
@@ -73,6 +79,39 @@ mixin (
         );
       };
     };
+  };
+
+  // Reject a note — sets isActive = false, approvalStatus = #rejected, records reason (admin only)
+  public shared ({ caller }) func rejectNote(noteId : Common.NoteId, reason : Text) : async () {
+    if (not AccessControl.isAdmin(accessControlState, caller)) {
+      Runtime.trap("Unauthorized: Only admins can reject notes");
+    };
+    switch (notes.get(noteId)) {
+      case (null) Runtime.trap("Note not found");
+      case (?note) {
+        note.isActive := false;
+        note.approvalStatus := #rejected;
+        note.rejectionReason := ?reason;
+        // Record rejection in disputes/reputation state for tracking
+        DisputesLib.recordNoteRejection(disputesState, noteId, reason);
+        // Notify the seller
+        NotificationsLib.createNotification(
+          notificationsState,
+          note.sellerId,
+          #noteRejected,
+          "Note Rejected",
+          "Your note \"" # note.title # "\" was rejected. Reason: " # reason # ". You can update and resubmit it.",
+        );
+      };
+    };
+  };
+
+  // Get all pending notes awaiting admin review (admin only)
+  public shared query ({ caller }) func getPendingNotes() : async [NoteTypes.NotePublic] {
+    if (not AccessControl.isAdmin(accessControlState, caller)) {
+      Runtime.trap("Unauthorized: Only admins can view pending notes");
+    };
+    NotesLib.getPendingNotes(notesState);
   };
 
   // Remove a note — sets isActive = false (admin only)

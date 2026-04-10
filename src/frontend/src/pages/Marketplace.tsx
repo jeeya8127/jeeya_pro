@@ -1,4 +1,4 @@
-import type { NotePublic } from "@/backend";
+import type { NotePublic, SellerReputationPublic } from "@/backend";
 import type { Backend } from "@/backend";
 
 // Extended actor type for new backend methods not yet in generated bindings
@@ -6,7 +6,6 @@ type BackendWithVerification = Backend & {
   isSellerVerified(userId: { toText: () => string }): Promise<boolean>;
 };
 import { EmptyState } from "@/components/EmptyState";
-import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { NoteCard } from "@/components/NoteCard";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,10 +38,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   BookOpen,
+  CheckCircle2,
   FlaskConical,
   GraduationCap,
   School,
   Search,
+  Shield,
   SlidersHorizontal,
   Star,
   X,
@@ -67,6 +68,62 @@ function sortNotes(notes: NotePublic[], sort: SortOption): NotePublic[] {
     return 0;
   });
 }
+
+// ─── Buyer Protection Banner ────────────────────────────────────────────────
+
+const TRUST_ITEMS = [
+  {
+    icon: CheckCircle2,
+    label: "Admin-Verified Notes",
+    desc: "Every note is reviewed before listing",
+  },
+  {
+    icon: Shield,
+    label: "Dispute & Refund Protection",
+    desc: "Raise a dispute on any purchase",
+  },
+  {
+    icon: Star,
+    label: "Verified Seller Badges",
+    desc: "Trusted sellers are clearly marked",
+  },
+];
+
+function BuyerProtectionBanner() {
+  return (
+    <section
+      className="rounded-xl border border-blue-200 bg-blue-50/60 dark:border-blue-800/60 dark:bg-blue-950/30 px-4 py-3.5 mb-5"
+      data-ocid="buyer-protection-banner"
+      aria-label="Buyer Protection"
+    >
+      <div className="flex items-start gap-3">
+        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-700 flex items-center justify-center mt-0.5">
+          <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-blue-800 dark:text-blue-200 mb-1.5">
+            Buyer Protection — Shop with Confidence
+          </p>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            {TRUST_ITEMS.map(({ icon: Icon, label, desc }) => (
+              <div key={label} className="flex items-center gap-1.5">
+                <Icon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-xs text-blue-700 dark:text-blue-300 font-medium">
+                  {label}
+                </span>
+                <span className="text-xs text-blue-500 dark:text-blue-400 hidden sm:inline">
+                  — {desc}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─── Filter Panel ────────────────────────────────────────────────────────────
 
 interface FilterPanelProps {
   selectedExam: ExamType | "all" | "college";
@@ -345,7 +402,7 @@ export function MarketplacePage() {
     enabled: !!actor,
   });
 
-  // Fetch verified sellers once and cache in a map for badge display
+  // Fetch verified sellers once and cache in a map
   const { data: verifiedSellersMap = {} } = useQuery<Record<string, boolean>>({
     queryKey: [
       "verified-sellers-map",
@@ -369,6 +426,38 @@ export function MarketplacePage() {
       return Object.fromEntries(results);
     },
     enabled: !!extActor && !!notes?.length,
+    staleTime: 60_000,
+  });
+
+  // Fetch seller reputations for all notes
+  const { data: sellerReputationsMap = {} } = useQuery<
+    Record<string, SellerReputationPublic>
+  >({
+    queryKey: [
+      "seller-reputations-map",
+      notes?.map((n) => n.sellerId.toText()).join(","),
+    ],
+    queryFn: async () => {
+      if (!actor || !notes?.length) return {};
+      const uniqueSellers = [...new Set(notes.map((n) => n.sellerId.toText()))];
+      const results = await Promise.all(
+        uniqueSellers.map(async (sellerText) => {
+          try {
+            const note = notes.find((n) => n.sellerId.toText() === sellerText);
+            if (!note) return null;
+            const reputation = await actor.getSellerReputation(note.sellerId);
+            return [sellerText, reputation] as [string, SellerReputationPublic];
+          } catch {
+            return null;
+          }
+        }),
+      );
+      const valid = results.filter(
+        (r): r is [string, SellerReputationPublic] => r !== null,
+      );
+      return Object.fromEntries(valid);
+    },
+    enabled: !!actor && !!notes?.length,
     staleTime: 60_000,
   });
 
@@ -448,7 +537,7 @@ export function MarketplacePage() {
       {/* Main content */}
       <div className="flex-1 min-w-0 p-4 md:p-6">
         {/* Page header */}
-        <div className="mb-5">
+        <div className="mb-4">
           <div className="flex items-center gap-2 mb-1">
             <BookOpen className="w-5 h-5 text-primary" />
             <h1 className="font-display font-bold text-xl text-foreground">
@@ -460,6 +549,9 @@ export function MarketplacePage() {
             Exams, UG &amp; PG Courses and more
           </p>
         </div>
+
+        {/* Buyer Protection Banner */}
+        <BuyerProtectionBanner />
 
         {/* Featured Notes Strip */}
         {!featuredLoading && featuredNotes.length > 0 && (
@@ -486,6 +578,9 @@ export function MarketplacePage() {
                     note={note}
                     sellerVerified={
                       verifiedSellersMap[note.sellerId.toText()] === true
+                    }
+                    sellerReputation={
+                      sellerReputationsMap[note.sellerId.toText()] ?? null
                     }
                     data-ocid={`featured-note-${note.id}`}
                   />
@@ -739,6 +834,9 @@ export function MarketplacePage() {
                 note={note}
                 sellerVerified={
                   verifiedSellersMap[note.sellerId.toText()] === true
+                }
+                sellerReputation={
+                  sellerReputationsMap[note.sellerId.toText()] ?? null
                 }
                 data-ocid={`marketplace-note-${note.id}`}
               />

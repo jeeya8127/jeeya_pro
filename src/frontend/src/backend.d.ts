@@ -14,11 +14,6 @@ export class ExternalBlob {
     static fromBytes(blob: Uint8Array<ArrayBuffer>): ExternalBlob;
     withUploadProgress(onProgress: (percentage: number) => void): ExternalBlob;
 }
-export interface FlagNoteInput {
-    noteId: NoteId;
-    reason: string;
-}
-export type Timestamp = bigint;
 export interface TransformationOutput {
     status: bigint;
     body: Uint8Array;
@@ -46,15 +41,6 @@ export type PurchaseResult = {
     __kind__: "alreadyPurchased";
     alreadyPurchased: null;
 };
-export type FlagReportId = bigint;
-export interface WalletTransaction {
-    id: TransactionId;
-    userId: UserId;
-    description: string;
-    timestamp: Timestamp;
-    txType: TxType;
-    amount: bigint;
-}
 export interface ReferralStats {
     totalBonusEarned: bigint;
     referralCode: string;
@@ -75,17 +61,24 @@ export interface NoteFilter {
     examType?: ExamType;
     courseType?: string;
 }
-export interface UserRecord {
-    purchasesCount: bigint;
-    userId: UserId;
-    notesCount: bigint;
-    joinedAt: Timestamp;
-    role: string;
-    isSuspended: boolean;
-}
 export interface PlatformSettings {
     maintenanceMode: boolean;
     commissionRate: bigint;
+}
+export interface DisputePublic {
+    id: DisputeId;
+    status: DisputeStatus;
+    buyerMessage: string;
+    noteId: NoteId;
+    createdAt: Timestamp;
+    sellerResponse?: string;
+    description: string;
+    adminDecision?: string;
+    buyerId: UserId;
+    sellerId: UserId;
+    purchaseId: PurchaseId;
+    resolvedAt?: Timestamp;
+    reason: DisputeReason;
 }
 export interface UpdateNoteInput {
     id: NoteId;
@@ -100,25 +93,11 @@ export interface UpdateNoteInput {
     courseType?: string;
 }
 export type TransactionId = bigint;
-export interface CreateNoteInput {
-    title: string;
-    subject: string;
-    collegeName?: string;
-    description: string;
-    fileId: ExternalBlob;
-    price: bigint;
-    examType: ExamType;
-    courseType?: string;
-}
 export interface BankAccountDetails {
     ifscCode: string;
     accountHolderName: string;
     bankName: string;
     accountNumber: string;
-}
-export interface TransformationInput {
-    context: Uint8Array;
-    response: http_request_result;
 }
 export interface WalletPublic {
     balance: bigint;
@@ -141,53 +120,17 @@ export interface StripeConfiguration {
     allowedCountries: Array<string>;
     secretKey: string;
 }
-export type RatingId = bigint;
-export interface Purchase {
-    id: PurchaseId;
-    couponCode?: string;
-    originalPrice: bigint;
-    noteId: NoteId;
-    purchasedAt: Timestamp;
-    buyerId: UserId;
-    stripePaymentId: string;
-    paidAmount: bigint;
-}
 export interface ListUsersInput {
     offset: bigint;
     limit: bigint;
 }
-export interface NotePublic {
-    id: NoteId;
-    title: string;
-    subject: string;
-    collegeName?: string;
-    createdAt: Timestamp;
+export interface CreateDisputeInput {
+    buyerMessage: string;
+    noteId: NoteId;
     description: string;
-    isActive: boolean;
-    fileId: ExternalBlob;
-    isFeatured: boolean;
-    featureExpiryTimestamp?: Timestamp;
-    salesCount: bigint;
-    sellerId: UserId;
-    price: bigint;
-    examType: ExamType;
-    courseType?: string;
-    flagged: boolean;
+    purchaseId: PurchaseId;
+    reason: DisputeReason;
 }
-export type NoteId = bigint;
-export type CouponId = bigint;
-export interface CouponCodePublic {
-    id: CouponId;
-    expiryTimestamp?: Timestamp;
-    code: string;
-    createdAt: Timestamp;
-    createdBy: UserId;
-    usedCount: bigint;
-    discountPercent: bigint;
-    isActive: boolean;
-    maxUses: bigint;
-}
-export type WithdrawalRequestId = bigint;
 export interface EarningsPeriod {
     weekEnd: bigint;
     periodLabel: string;
@@ -200,14 +143,6 @@ export interface CouponValidationResult {
     discountPercent: bigint;
     message: string;
 }
-export interface RatingPublic {
-    id: RatingId;
-    review: string;
-    noteId: NoteId;
-    createdAt: Timestamp;
-    raterId: UserId;
-    score: bigint;
-}
 export interface http_header {
     value: string;
     name: string;
@@ -217,32 +152,7 @@ export interface http_request_result {
     body: Uint8Array;
     headers: Array<http_header>;
 }
-export interface EarningsTrend {
-    totalEarned: bigint;
-    periods: Array<EarningsPeriod>;
-}
 export type UserId = Principal;
-export interface CreateRatingInput {
-    review: string;
-    noteId: NoteId;
-    score: bigint;
-}
-export interface ShoppingItem {
-    productName: string;
-    currency: string;
-    quantity: bigint;
-    priceInCents: bigint;
-    productDescription: string;
-}
-export interface NotifPublic {
-    id: bigint;
-    title: string;
-    notifType: NotifType;
-    userId: UserId;
-    createdAt: Timestamp;
-    isRead: boolean;
-    message: string;
-}
 export interface CommissionRecord {
     noteId: NoteId;
     recordedAt: Timestamp;
@@ -253,17 +163,12 @@ export interface CommissionRecord {
     purchaseId: PurchaseId;
     saleAmount: bigint;
 }
-export interface ExamTypeLabel {
-    displayName: string;
-    category: string;
-    examType: ExamType;
-}
-export type PurchaseId = bigint;
-export interface CreateCouponInput {
-    expiryTimestamp?: Timestamp;
-    code: string;
-    discountPercent: bigint;
-    maxUses: bigint;
+export interface ShoppingItem {
+    productName: string;
+    currency: string;
+    quantity: bigint;
+    priceInCents: bigint;
+    productDescription: string;
 }
 export interface AdminStats {
     activeUsers: bigint;
@@ -274,6 +179,17 @@ export interface AdminStats {
     totalUsers: bigint;
     commissionRate: bigint;
     totalRevenue: bigint;
+}
+export interface ExamTypeLabel {
+    displayName: string;
+    category: string;
+    examType: ExamType;
+}
+export interface CreateCouponInput {
+    expiryTimestamp?: Timestamp;
+    code: string;
+    discountPercent: bigint;
+    maxUses: bigint;
 }
 export interface WithdrawalRequest {
     id: WithdrawalRequestId;
@@ -297,6 +213,150 @@ export interface FlagReportPublic {
     createdAt: Timestamp;
     reporterId: UserId;
     reason: string;
+}
+export interface FlagNoteInput {
+    noteId: NoteId;
+    reason: string;
+}
+export type Timestamp = bigint;
+export interface ResolveDisputeInput {
+    status: DisputeStatus;
+    adminDecision: string;
+    disputeId: DisputeId;
+}
+export type FlagReportId = bigint;
+export interface SellerReputationPublic {
+    totalRatings: bigint;
+    lastCalculated: Timestamp;
+    disputeCount: bigint;
+    successfulDisputeCount: bigint;
+    hasWarning: boolean;
+    sellerId: UserId;
+    avgRating: number;
+}
+export interface WalletTransaction {
+    id: TransactionId;
+    userId: UserId;
+    description: string;
+    timestamp: Timestamp;
+    txType: TxType;
+    amount: bigint;
+}
+export interface UserRecord {
+    purchasesCount: bigint;
+    userId: UserId;
+    notesCount: bigint;
+    joinedAt: Timestamp;
+    role: string;
+    isSuspended: boolean;
+}
+export interface CreateNoteInput {
+    title: string;
+    subject: string;
+    collegeName?: string;
+    description: string;
+    fileId: ExternalBlob;
+    price: bigint;
+    examType: ExamType;
+    courseType?: string;
+}
+export type FraudAlertId = bigint;
+export interface TransformationInput {
+    context: Uint8Array;
+    response: http_request_result;
+}
+export type RatingId = bigint;
+export interface Purchase {
+    id: PurchaseId;
+    couponCode?: string;
+    originalPrice: bigint;
+    noteId: NoteId;
+    purchasedAt: Timestamp;
+    buyerId: UserId;
+    stripePaymentId: string;
+    paidAmount: bigint;
+}
+export type CouponId = bigint;
+export interface NotePublic {
+    id: NoteId;
+    title: string;
+    subject: string;
+    collegeName?: string;
+    createdAt: Timestamp;
+    rejectionReason?: string;
+    description: string;
+    isActive: boolean;
+    approvalStatus: NoteApprovalStatus;
+    fileId: ExternalBlob;
+    isFeatured: boolean;
+    featureExpiryTimestamp?: Timestamp;
+    salesCount: bigint;
+    sellerId: UserId;
+    price: bigint;
+    examType: ExamType;
+    courseType?: string;
+    flagged: boolean;
+}
+export type NoteId = bigint;
+export interface CouponCodePublic {
+    id: CouponId;
+    expiryTimestamp?: Timestamp;
+    code: string;
+    createdAt: Timestamp;
+    createdBy: UserId;
+    usedCount: bigint;
+    discountPercent: bigint;
+    isActive: boolean;
+    maxUses: bigint;
+}
+export type WithdrawalRequestId = bigint;
+export type DisputeId = bigint;
+export interface NoteRejection {
+    noteId: NoteId;
+    rejectedAt: Timestamp;
+    reason: string;
+}
+export interface RatingPublic {
+    id: RatingId;
+    review: string;
+    noteId: NoteId;
+    createdAt: Timestamp;
+    raterId: UserId;
+    score: bigint;
+}
+export interface FraudAlertPublic {
+    id: FraudAlertId;
+    resolved: boolean;
+    createdAt: Timestamp;
+    disputeCount: bigint;
+    sellerId: UserId;
+    reason: string;
+}
+export interface EarningsTrend {
+    totalEarned: bigint;
+    periods: Array<EarningsPeriod>;
+}
+export interface CreateRatingInput {
+    review: string;
+    noteId: NoteId;
+    score: bigint;
+}
+export interface NotifPublic {
+    id: bigint;
+    title: string;
+    notifType: NotifType;
+    userId: UserId;
+    createdAt: Timestamp;
+    isRead: boolean;
+    message: string;
+}
+export type PurchaseId = bigint;
+export enum DisputeReason {
+    plagiarized = "plagiarized",
+    other = "other",
+    notAsDescribed = "notAsDescribed",
+    technicalIssues = "technicalIssues",
+    poorQuality = "poorQuality"
 }
 export enum ExamType {
     BA = "BA",
@@ -405,7 +465,14 @@ export enum ExamType {
     Animation = "Animation",
     HotelManagement = "HotelManagement"
 }
+export enum NoteApprovalStatus {
+    pending = "pending",
+    approved = "approved",
+    rejected = "rejected"
+}
 export enum NotifType {
+    noteRejected = "noteRejected",
+    disputeFiled = "disputeFiled",
     withdrawalApproved = "withdrawalApproved",
     referralBonusApproved = "referralBonusApproved",
     withdrawalRejected = "withdrawalRejected",
@@ -414,8 +481,10 @@ export enum NotifType {
     purchaseConfirmed = "purchaseConfirmed",
     newCoupon = "newCoupon",
     noteRemoved = "noteRemoved",
+    disputeApproved = "disputeApproved",
     earningsCredited = "earningsCredited",
-    noteApproved = "noteApproved"
+    noteApproved = "noteApproved",
+    disputeRejected = "disputeRejected"
 }
 export enum PayoutStatus {
     pending = "pending",
@@ -436,11 +505,6 @@ export enum UserRole {
     user = "user",
     guest = "guest"
 }
-export enum WithdrawalStatus {
-    pending = "pending",
-    approved = "approved",
-    rejected = "rejected"
-}
 export interface backendInterface {
     activateCoupon(couponId: CouponId): Promise<{
         __kind__: "ok";
@@ -449,6 +513,11 @@ export interface backendInterface {
         __kind__: "err";
         err: string;
     }>;
+    adminCreateFraudAlert(sellerId: UserId, reason: string, disputeCount: bigint): Promise<FraudAlertPublic>;
+    adminListAllDisputes(): Promise<Array<DisputePublic>>;
+    adminListFraudAlerts(resolvedOnly: boolean | null): Promise<Array<FraudAlertPublic>>;
+    adminResolveDispute(input: ResolveDisputeInput): Promise<boolean>;
+    adminResolveFraudAlert(alertId: FraudAlertId): Promise<boolean>;
     applyReferralCode(referrerCode: string): Promise<{
         __kind__: "ok";
         ok: null;
@@ -490,6 +559,7 @@ export interface backendInterface {
         __kind__: "err";
         err: string;
     }>;
+    createDispute(input: CreateDisputeInput, sellerId: UserId): Promise<DisputePublic>;
     createNote(input: CreateNoteInput): Promise<NotePublic>;
     createNoteCheckoutSession(noteId: NoteId, successUrl: string, cancelUrl: string): Promise<string>;
     createNotesBulk(inputs: Array<CreateNoteInput>): Promise<{
@@ -533,11 +603,13 @@ export interface backendInterface {
     getCallerUserRole(): Promise<UserRole>;
     getColleges(): Promise<Array<string>>;
     getCommissionRecords(): Promise<Array<CommissionRecord>>;
+    getDisputesAgainstMe(): Promise<Array<DisputePublic>>;
     getEarningTransactions(): Promise<Array<WalletTransaction>>;
     getEarnings(): Promise<bigint>;
     getExamTypeLabels(): Promise<Array<ExamTypeLabel>>;
     getFeaturedNotes(): Promise<Array<NotePublic>>;
     getFlagReports(): Promise<Array<FlagReportPublic>>;
+    getMyDisputes(): Promise<Array<DisputePublic>>;
     getMyEarningsTrend(numWeeks: bigint): Promise<EarningsTrend>;
     getMyNotifications(): Promise<Array<NotifPublic>>;
     getMyPurchases(): Promise<Array<Purchase>>;
@@ -546,10 +618,12 @@ export interface backendInterface {
     getMyWallet(): Promise<WalletPublic>;
     getMyWithdrawalRequests(): Promise<Array<WithdrawalRequest>>;
     getNoteById(noteId: NoteId): Promise<NotePublic | null>;
+    getNoteRejection(noteId: NoteId): Promise<NoteRejection | null>;
     getNotesByCategory(examType: ExamType): Promise<Array<NotePublic>>;
     getNotesByCollege(collegeName: string): Promise<Array<NotePublic>>;
     getNotesByCourse(courseType: string): Promise<Array<NotePublic>>;
     getPayoutSchedule(): Promise<Array<WithdrawalRequest>>;
+    getPendingNotes(): Promise<Array<NotePublic>>;
     getPendingWithdrawals(): Promise<Array<WithdrawalRequest>>;
     getPlatformEarningsTrend(numWeeks: bigint): Promise<EarningsTrend>;
     getPlatformSettings(): Promise<PlatformSettings>;
@@ -561,6 +635,7 @@ export interface backendInterface {
     }>>;
     getRatingsForNote(noteId: NoteId): Promise<Array<RatingPublic>>;
     getSellerNotes(sellerId: UserId): Promise<Array<NotePublic>>;
+    getSellerReputation(sellerId: UserId): Promise<SellerReputationPublic>;
     getSellerVerifiedAt(userId: UserId): Promise<Timestamp | null>;
     getStripeSessionStatus(sessionId: string): Promise<StripeSessionStatus>;
     getTransactionHistory(): Promise<Array<WalletTransaction>>;
@@ -570,6 +645,7 @@ export interface backendInterface {
     isStripeConfigured(): Promise<boolean>;
     listAllCoupons(): Promise<Array<CouponCodePublic>>;
     listAllUsers(input: ListUsersInput): Promise<Array<UserRecord>>;
+    listMyNotes(): Promise<Array<NotePublic>>;
     listNotes(filter: NoteFilter): Promise<Array<NotePublic>>;
     markAllNotificationsRead(): Promise<void>;
     markNoteFeatured(noteId: NoteId, isFeatured: boolean): Promise<void>;
@@ -591,6 +667,7 @@ export interface backendInterface {
     purchaseNote(noteId: NoteId): Promise<PurchaseResult>;
     purchaseWithCoupon(noteId: NoteId, couponCode: string): Promise<PurchaseResult>;
     reinstateUser(targetUserId: UserId): Promise<void>;
+    rejectNote(noteId: NoteId, reason: string): Promise<void>;
     rejectWithdrawal(requestId: WithdrawalRequestId, reason: string): Promise<{
         __kind__: "ok";
         ok: WithdrawalRequest;
@@ -609,6 +686,15 @@ export interface backendInterface {
     }>;
     resolveFlag(flagId: FlagReportId, approve: boolean): Promise<void>;
     resolveFlagReport(flagId: FlagReportId, approve: boolean): Promise<void>;
+    respondToDispute(disputeId: DisputeId, response: string): Promise<boolean>;
+    resubmitNote(noteId: NoteId): Promise<{
+        __kind__: "ok";
+        ok: NotePublic;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    sellerHasReputationWarning(sellerId: UserId): Promise<boolean>;
     sendBroadcastNotification(title: string, message: string): Promise<void>;
     setStripeConfiguration(config: StripeConfiguration): Promise<void>;
     submitFlagReport(input: FlagNoteInput): Promise<FlagReportPublic>;

@@ -1,6 +1,7 @@
 import Map "mo:core/Map";
 import List "mo:core/List";
 import Set "mo:core/Set";
+import Nat "mo:core/Nat";
 import Time "mo:core/Time";
 import Int "mo:core/Int";
 import Order "mo:core/Order";
@@ -304,6 +305,22 @@ module {
     wallet.balance += amount;
     wallet.lastUpdated := Time.now();
     addTransaction(state, userId, #ReferralBonus, amount, description);
+  };
+
+  // Credits a dispute refund to buyer's wallet and debits same amount from seller's wallet.
+  // Used when admin approves a dispute. No extra commission deducted — buyer gets back the full purchase amount.
+  public func applyDisputeRefund(state : State, buyerId : Common.UserId, sellerId : Common.UserId, amount : Nat, noteId : Common.NoteId) {
+    // Credit buyer
+    let buyerWallet = getOrCreateWallet(state, buyerId);
+    buyerWallet.balance += amount;
+    buyerWallet.lastUpdated := Time.now();
+    addTransaction(state, buyerId, #TopUp, amount, "Dispute refund for note #" # noteId.toText() # ": \u{20B9}" # amount.toText() # " credited");
+    // Debit seller — only if they have sufficient balance; if not, debit what's available
+    let sellerWallet = getOrCreateWallet(state, sellerId);
+    let deductAmt = Nat.min(amount, sellerWallet.balance);
+    sellerWallet.balance -= deductAmt;
+    sellerWallet.lastUpdated := Time.now();
+    addTransaction(state, sellerId, #Purchase, deductAmt, "Dispute approved — \u{20B9}" # deductAmt.toText() # " deducted for note #" # noteId.toText());
   };
 
   // Records a featured listing debit from seller's wallet

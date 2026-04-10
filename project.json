@@ -1,27 +1,27 @@
 {
-  "overview": "Notes4study is a secure commercial marketplace for study notes where students, teachers, and professionals can buy and sell notes for all courses and competitive exams. The platform features real Stripe payments, admin-gated withdrawals with 5% fee, referral rewards, and a full admin control panel.",
+  "overview": "Notes4study is a secure, full-stack commercial marketplace for students, teachers, and professionals to buy and sell verified academic study notes. All notes are admin-verified before going live, with full buyer protection, dispute resolution, and seller reputation scoring to prevent fraud.",
   "features": [
-    "Real Stripe wallet payments",
-    "Admin-gated withdrawal approval with 5% fee deduction",
-    "Referral system with ₹10 rewards",
-    "Role-based marketplace (Student, Teacher, Professional, Admin)",
-    "Note uploads for all exams and courses (JEE, NEET, UPSC, college courses)",
-    "5% commission system for platform",
-    "Secure note viewer with watermark and anti-copy protection",
-    "AI tutor chatbot",
-    "Admin panel with analytics",
-    "Commercial-grade security"
+    "Admin note approval queue — all notes start hidden until verified",
+    "Buyer dispute and refund system with admin review",
+    "Seller reputation scoring with fraud warning badges",
+    "Fraud alerts for high-risk sellers with 3+ disputes",
+    "Buyer Protection trust badges on marketplace",
+    "Verified Seller badges on all note cards",
+    "Anti-fraud: watermarking, anti-capture, session timeout",
+    "Wallet system with admin-approved withdrawals and 5% commission",
+    "Ratings and reviews (verified buyers only)",
+    "80+ academic categories — all exams, courses, and colleges"
   ],
-  "category": "education",
+  "category": "marketplace",
   "tags": [
     "notes",
     "marketplace",
     "education",
+    "study",
     "india",
-    "exam-prep",
-    "study-materials",
-    "wallet",
-    "payments"
+    "verified",
+    "fraud-prevention",
+    "buyer-protection"
   ],
-  "last_updated": "2026-04-09T16:51:36.714Z"
+  "last_updated": "2026-04-10T11:33:03.651Z"
 }

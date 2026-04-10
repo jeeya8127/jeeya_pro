@@ -60,6 +60,13 @@ export interface CreateCouponInput {
   'discountPercent' : bigint,
   'maxUses' : bigint,
 }
+export interface CreateDisputeInput {
+  'buyerMessage' : string,
+  'noteId' : NoteId,
+  'description' : string,
+  'purchaseId' : PurchaseId,
+  'reason' : DisputeReason,
+}
 export interface CreateNoteInput {
   'title' : string,
   'subject' : string,
@@ -75,6 +82,30 @@ export interface CreateRatingInput {
   'noteId' : NoteId,
   'score' : bigint,
 }
+export type DisputeId = bigint;
+export interface DisputePublic {
+  'id' : DisputeId,
+  'status' : DisputeStatus,
+  'buyerMessage' : string,
+  'noteId' : NoteId,
+  'createdAt' : Timestamp,
+  'sellerResponse' : [] | [string],
+  'description' : string,
+  'adminDecision' : [] | [string],
+  'buyerId' : UserId,
+  'sellerId' : UserId,
+  'purchaseId' : PurchaseId,
+  'resolvedAt' : [] | [Timestamp],
+  'reason' : DisputeReason,
+}
+export type DisputeReason = { 'plagiarized' : null } |
+  { 'other' : null } |
+  { 'notAsDescribed' : null } |
+  { 'technicalIssues' : null } |
+  { 'poorQuality' : null };
+export type DisputeStatus = { 'pending' : null } |
+  { 'approved' : null } |
+  { 'rejected' : null };
 export interface EarningsPeriod {
   'weekEnd' : bigint,
   'periodLabel' : string,
@@ -206,7 +237,19 @@ export interface FlagReportPublic {
   'reporterId' : UserId,
   'reason' : string,
 }
+export type FraudAlertId = bigint;
+export interface FraudAlertPublic {
+  'id' : FraudAlertId,
+  'resolved' : boolean,
+  'createdAt' : Timestamp,
+  'disputeCount' : bigint,
+  'sellerId' : UserId,
+  'reason' : string,
+}
 export interface ListUsersInput { 'offset' : bigint, 'limit' : bigint }
+export type NoteApprovalStatus = { 'pending' : null } |
+  { 'approved' : null } |
+  { 'rejected' : null };
 export interface NoteFilter {
   'subject' : [] | [string],
   'collegeName' : [] | [string],
@@ -223,8 +266,10 @@ export interface NotePublic {
   'subject' : string,
   'collegeName' : [] | [string],
   'createdAt' : Timestamp,
+  'rejectionReason' : [] | [string],
   'description' : string,
   'isActive' : boolean,
+  'approvalStatus' : NoteApprovalStatus,
   'fileId' : ExternalBlob,
   'isFeatured' : boolean,
   'featureExpiryTimestamp' : [] | [Timestamp],
@@ -235,6 +280,11 @@ export interface NotePublic {
   'courseType' : [] | [string],
   'flagged' : boolean,
 }
+export interface NoteRejection {
+  'noteId' : NoteId,
+  'rejectedAt' : Timestamp,
+  'reason' : string,
+}
 export interface NotifPublic {
   'id' : bigint,
   'title' : string,
@@ -244,7 +294,9 @@ export interface NotifPublic {
   'isRead' : boolean,
   'message' : string,
 }
-export type NotifType = { 'withdrawalApproved' : null } |
+export type NotifType = { 'noteRejected' : null } |
+  { 'disputeFiled' : null } |
+  { 'withdrawalApproved' : null } |
   { 'referralBonusApproved' : null } |
   { 'withdrawalRejected' : null } |
   { 'referralBonusPending' : null } |
@@ -252,8 +304,10 @@ export type NotifType = { 'withdrawalApproved' : null } |
   { 'purchaseConfirmed' : null } |
   { 'newCoupon' : null } |
   { 'noteRemoved' : null } |
+  { 'disputeApproved' : null } |
   { 'earningsCredited' : null } |
-  { 'noteApproved' : null };
+  { 'noteApproved' : null } |
+  { 'disputeRejected' : null };
 export type PayoutStatus = { 'pending' : null } |
   { 'completed' : null } |
   { 'processing' : null } |
@@ -297,6 +351,20 @@ export interface ReferralStats {
     { 'joinDate' : Timestamp, 'userId' : UserId, 'name' : string }
   >,
   'inviteLink' : string,
+}
+export interface ResolveDisputeInput {
+  'status' : DisputeStatus,
+  'adminDecision' : string,
+  'disputeId' : DisputeId,
+}
+export interface SellerReputationPublic {
+  'totalRatings' : bigint,
+  'lastCalculated' : Timestamp,
+  'disputeCount' : bigint,
+  'successfulDisputeCount' : bigint,
+  'hasWarning' : boolean,
+  'sellerId' : UserId,
+  'avgRating' : number,
 }
 export interface ShoppingItem {
   'productName' : string,
@@ -428,6 +496,17 @@ export interface _SERVICE {
     { 'ok' : null } |
       { 'err' : string }
   >,
+  'adminCreateFraudAlert' : ActorMethod<
+    [UserId, string, bigint],
+    FraudAlertPublic
+  >,
+  'adminListAllDisputes' : ActorMethod<[], Array<DisputePublic>>,
+  'adminListFraudAlerts' : ActorMethod<
+    [[] | [boolean]],
+    Array<FraudAlertPublic>
+  >,
+  'adminResolveDispute' : ActorMethod<[ResolveDisputeInput], boolean>,
+  'adminResolveFraudAlert' : ActorMethod<[FraudAlertId], boolean>,
   'applyReferralCode' : ActorMethod<
     [string],
     { 'ok' : null } |
@@ -458,6 +537,7 @@ export interface _SERVICE {
     { 'ok' : CouponCodePublic } |
       { 'err' : string }
   >,
+  'createDispute' : ActorMethod<[CreateDisputeInput, UserId], DisputePublic>,
   'createNote' : ActorMethod<[CreateNoteInput], NotePublic>,
   'createNoteCheckoutSession' : ActorMethod<[NoteId, string, string], string>,
   'createNotesBulk' : ActorMethod<
@@ -490,11 +570,13 @@ export interface _SERVICE {
   'getCallerUserRole' : ActorMethod<[], UserRole>,
   'getColleges' : ActorMethod<[], Array<string>>,
   'getCommissionRecords' : ActorMethod<[], Array<CommissionRecord>>,
+  'getDisputesAgainstMe' : ActorMethod<[], Array<DisputePublic>>,
   'getEarningTransactions' : ActorMethod<[], Array<WalletTransaction>>,
   'getEarnings' : ActorMethod<[], bigint>,
   'getExamTypeLabels' : ActorMethod<[], Array<ExamTypeLabel>>,
   'getFeaturedNotes' : ActorMethod<[], Array<NotePublic>>,
   'getFlagReports' : ActorMethod<[], Array<FlagReportPublic>>,
+  'getMyDisputes' : ActorMethod<[], Array<DisputePublic>>,
   'getMyEarningsTrend' : ActorMethod<[bigint], EarningsTrend>,
   'getMyNotifications' : ActorMethod<[], Array<NotifPublic>>,
   'getMyPurchases' : ActorMethod<[], Array<Purchase>>,
@@ -503,10 +585,12 @@ export interface _SERVICE {
   'getMyWallet' : ActorMethod<[], WalletPublic>,
   'getMyWithdrawalRequests' : ActorMethod<[], Array<WithdrawalRequest>>,
   'getNoteById' : ActorMethod<[NoteId], [] | [NotePublic]>,
+  'getNoteRejection' : ActorMethod<[NoteId], [] | [NoteRejection]>,
   'getNotesByCategory' : ActorMethod<[ExamType], Array<NotePublic>>,
   'getNotesByCollege' : ActorMethod<[string], Array<NotePublic>>,
   'getNotesByCourse' : ActorMethod<[string], Array<NotePublic>>,
   'getPayoutSchedule' : ActorMethod<[], Array<WithdrawalRequest>>,
+  'getPendingNotes' : ActorMethod<[], Array<NotePublic>>,
   'getPendingWithdrawals' : ActorMethod<[], Array<WithdrawalRequest>>,
   'getPlatformEarningsTrend' : ActorMethod<[bigint], EarningsTrend>,
   'getPlatformSettings' : ActorMethod<[], PlatformSettings>,
@@ -523,6 +607,7 @@ export interface _SERVICE {
   >,
   'getRatingsForNote' : ActorMethod<[NoteId], Array<RatingPublic>>,
   'getSellerNotes' : ActorMethod<[UserId], Array<NotePublic>>,
+  'getSellerReputation' : ActorMethod<[UserId], SellerReputationPublic>,
   'getSellerVerifiedAt' : ActorMethod<[UserId], [] | [Timestamp]>,
   'getStripeSessionStatus' : ActorMethod<[string], StripeSessionStatus>,
   'getTransactionHistory' : ActorMethod<[], Array<WalletTransaction>>,
@@ -532,6 +617,7 @@ export interface _SERVICE {
   'isStripeConfigured' : ActorMethod<[], boolean>,
   'listAllCoupons' : ActorMethod<[], Array<CouponCodePublic>>,
   'listAllUsers' : ActorMethod<[ListUsersInput], Array<UserRecord>>,
+  'listMyNotes' : ActorMethod<[], Array<NotePublic>>,
   'listNotes' : ActorMethod<[NoteFilter], Array<NotePublic>>,
   'markAllNotificationsRead' : ActorMethod<[], undefined>,
   'markNoteFeatured' : ActorMethod<[NoteId, boolean], undefined>,
@@ -549,6 +635,7 @@ export interface _SERVICE {
   'purchaseNote' : ActorMethod<[NoteId], PurchaseResult>,
   'purchaseWithCoupon' : ActorMethod<[NoteId, string], PurchaseResult>,
   'reinstateUser' : ActorMethod<[UserId], undefined>,
+  'rejectNote' : ActorMethod<[NoteId, string], undefined>,
   'rejectWithdrawal' : ActorMethod<
     [WithdrawalRequestId, string],
     { 'ok' : WithdrawalRequest } |
@@ -563,6 +650,13 @@ export interface _SERVICE {
   >,
   'resolveFlag' : ActorMethod<[FlagReportId, boolean], undefined>,
   'resolveFlagReport' : ActorMethod<[FlagReportId, boolean], undefined>,
+  'respondToDispute' : ActorMethod<[DisputeId, string], boolean>,
+  'resubmitNote' : ActorMethod<
+    [NoteId],
+    { 'ok' : NotePublic } |
+      { 'err' : string }
+  >,
+  'sellerHasReputationWarning' : ActorMethod<[UserId], boolean>,
   'sendBroadcastNotification' : ActorMethod<[string, string], undefined>,
   'setStripeConfiguration' : ActorMethod<[StripeConfiguration], undefined>,
   'submitFlagReport' : ActorMethod<[FlagNoteInput], FlagReportPublic>,

@@ -1,6 +1,7 @@
 import { ExternalBlob } from "@/backend";
-import type { NotePublic } from "@/backend";
+import type { NotePublic, SellerReputationPublic } from "@/backend";
 import type { Backend } from "@/backend";
+import { NoteApprovalStatus } from "@/backend";
 
 // Extended actor type for new backend methods not yet in generated bindings
 type BackendWithVerification = Backend & {
@@ -95,6 +96,7 @@ import {
   BookOpen,
   CheckCircle2 as CheckCircle,
   CheckCircle2,
+  Clock,
   Download,
   Edit2,
   Eye,
@@ -105,12 +107,15 @@ import {
   Loader2,
   Plus,
   Receipt,
+  RefreshCw,
   ShieldCheck,
   ShoppingCart,
+  Star,
   Trash2,
   TrendingUp,
   Upload,
   X,
+  XCircle,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRef, useState } from "react";
@@ -227,6 +232,33 @@ interface EditFormData {
   collegeName: string;
 }
 
+// ─── Approval Status Badge ────────────────────────────────────────────────────
+
+function ApprovalStatusBadge({ status }: { status: NoteApprovalStatus }) {
+  if (status === NoteApprovalStatus.approved) {
+    return (
+      <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800 gap-1 text-xs">
+        <CheckCircle2 className="w-3 h-3" />
+        Approved
+      </Badge>
+    );
+  }
+  if (status === NoteApprovalStatus.pending) {
+    return (
+      <Badge className="bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800 gap-1 text-xs">
+        <Clock className="w-3 h-3" />
+        Pending Review
+      </Badge>
+    );
+  }
+  return (
+    <Badge className="bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 gap-1 text-xs">
+      <XCircle className="w-3 h-3" />
+      Rejected
+    </Badge>
+  );
+}
+
 // ─── Stat Card ────────────────────────────────────────────────────────────────
 
 function StatCard({
@@ -319,9 +351,12 @@ function UploadNoteForm({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["seller-notes"] });
+      queryClient.invalidateQueries({ queryKey: ["my-notes-all"] });
       queryClient.invalidateQueries({ queryKey: ["earnings"] });
       queryClient.invalidateQueries({ queryKey: ["colleges"] });
-      toast.success("Note uploaded successfully!");
+      toast.success(
+        "Note submitted for review! It will be visible in the marketplace once approved by the admin.",
+      );
       onSuccess();
     },
     onError: (err) =>
@@ -360,6 +395,15 @@ function UploadNoteForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {/* Pending review notice */}
+      <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-900/10 dark:border-amber-800/50">
+        <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          <span className="font-semibold">Pending admin review:</span> All
+          uploaded notes start as inactive and require admin approval before
+          appearing in the marketplace.
+        </p>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label htmlFor="upload-title">Title *</Label>
@@ -649,7 +693,7 @@ function UploadNoteForm({
           ) : (
             <>
               <Upload className="w-4 h-4 mr-2" />
-              Upload Note
+              Submit for Review
             </>
           )}
         </Button>
@@ -766,6 +810,7 @@ function BulkUploadForm({
       if (result.__kind__ === "ok") {
         const titles = result.ok.map((n) => n.title);
         queryClient.invalidateQueries({ queryKey: ["seller-notes"] });
+        queryClient.invalidateQueries({ queryKey: ["my-notes-all"] });
         queryClient.invalidateQueries({ queryKey: ["earnings"] });
         setSuccessBanner(titles);
         onSuccess(titles);
@@ -781,6 +826,15 @@ function BulkUploadForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {/* Pending review notice */}
+      <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-900/10 dark:border-amber-800/50">
+        <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          <span className="font-semibold">Pending admin review:</span> All
+          uploaded notes start as inactive and require admin approval before
+          appearing in the marketplace.
+        </p>
+      </div>
       {successBanner && (
         <div
           className="rounded-lg bg-emerald-50 border border-emerald-200 p-4"
@@ -790,7 +844,7 @@ function BulkUploadForm({
             <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold text-emerald-800 text-sm">
-                Notes uploaded successfully!
+                Notes submitted for review!
               </p>
               <ul className="mt-1.5 space-y-0.5">
                 {successBanner.map((t) => (
@@ -1044,7 +1098,7 @@ function BulkUploadForm({
           ) : (
             <>
               <Layers className="w-4 h-4 mr-2" />
-              Upload {slots.length} Note{slots.length > 1 ? "s" : ""}
+              Submit {slots.length} Note{slots.length > 1 ? "s" : ""} for Review
             </>
           )}
         </Button>
@@ -1078,7 +1132,6 @@ function EarningsChart() {
   const periods = trend?.periods ?? [];
   const maxAmt =
     periods.length > 0 ? Math.max(...periods.map((p) => Number(p.amount))) : 1;
-  // Show last 12 data points for readability
   const visible = periods.slice(-12);
 
   return (
@@ -1129,7 +1182,6 @@ function EarningsChart() {
           </div>
         ) : (
           <div className="relative">
-            {/* Y-axis labels */}
             <div
               className="flex items-end gap-1.5 h-32 relative"
               onMouseLeave={() => setTooltip(null)}
@@ -1146,7 +1198,6 @@ function EarningsChart() {
                       setTooltip({ idx: i, x: rect.left, y: rect.top });
                     }}
                   >
-                    {/* Tooltip */}
                     {tooltip?.idx === i && (
                       <div className="absolute -top-10 left-1/2 -translate-x-1/2 z-10 bg-popover border border-border rounded-md px-2 py-1 shadow-md whitespace-nowrap pointer-events-none">
                         <p className="text-xs font-semibold text-foreground">
@@ -1157,7 +1208,6 @@ function EarningsChart() {
                         </p>
                       </div>
                     )}
-                    {/* Bar */}
                     <div className="w-full flex items-end flex-1">
                       <div
                         className="w-full rounded-t-md transition-all duration-500 cursor-pointer hover:opacity-90"
@@ -1173,7 +1223,6 @@ function EarningsChart() {
                 );
               })}
             </div>
-            {/* X-axis labels */}
             <div className="flex gap-1.5 mt-2">
               {visible.map((p, i) => (
                 <div
@@ -1240,6 +1289,7 @@ function EditNoteModal({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["seller-notes"] });
+      queryClient.invalidateQueries({ queryKey: ["my-notes-all"] });
       queryClient.invalidateQueries({ queryKey: ["colleges"] });
       toast.success("Note updated successfully");
       onClose();
@@ -1376,6 +1426,7 @@ function DeleteConfirmDialog({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["seller-notes"] });
+      queryClient.invalidateQueries({ queryKey: ["my-notes-all"] });
       queryClient.invalidateQueries({ queryKey: ["earnings"] });
       toast.success("Note deleted");
       onClose();
@@ -1424,23 +1475,28 @@ function DeleteConfirmDialog({
   );
 }
 
-// ─── Notes Table ──────────────────────────────────────────────────────────────
+// ─── My Notes Table (with approval status) ───────────────────────────────────
 
-function NotesTable({
+function MyNotesTable({
   notes,
   onEdit,
   onDelete,
   onToggle,
   onFeature,
+  onResubmit,
+  resubmittingId,
 }: {
   notes: NotePublic[];
   onEdit: (note: NotePublic) => void;
   onDelete: (note: NotePublic) => void;
   onToggle: (note: NotePublic) => void;
   onFeature: (note: NotePublic) => void;
+  onResubmit: (note: NotePublic) => void;
+  resubmittingId: bigint | null;
 }) {
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden shadow-subtle">
+      {/* Desktop table */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -1457,8 +1513,8 @@ function NotesTable({
               <th className="text-right px-4 py-3 font-semibold text-muted-foreground">
                 Sales
               </th>
-              <th className="text-right px-4 py-3 font-semibold text-muted-foreground">
-                Revenue
+              <th className="text-center px-4 py-3 font-semibold text-muted-foreground">
+                Approval
               </th>
               <th className="text-center px-4 py-3 font-semibold text-muted-foreground">
                 Status
@@ -1487,6 +1543,19 @@ function NotesTable({
                       </span>
                     )}
                   </p>
+                  {/* Rejection reason inline */}
+                  {note.approvalStatus === NoteApprovalStatus.rejected &&
+                    note.rejectionReason && (
+                      <div
+                        className="mt-1.5 flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-md px-2 py-1.5 max-w-xs"
+                        data-ocid={`rejection-reason-${note.id}`}
+                      >
+                        <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">
+                          {note.rejectionReason}
+                        </span>
+                      </div>
+                    )}
                 </td>
                 <td className="px-4 py-3">
                   <ExamBadge examType={note.examType} />
@@ -1497,8 +1566,8 @@ function NotesTable({
                 <td className="px-4 py-3 text-right text-muted-foreground">
                   {Number(note.salesCount)}
                 </td>
-                <td className="px-4 py-3 text-right font-mono font-semibold text-secondary">
-                  ₹{Number(note.price) * Number(note.salesCount)}
+                <td className="px-4 py-3 text-center">
+                  <ApprovalStatusBadge status={note.approvalStatus} />
                 </td>
                 <td className="px-4 py-3 text-center">
                   <button
@@ -1509,10 +1578,13 @@ function NotesTable({
                       note.isActive ? "Deactivate note" : "Activate note"
                     }
                     data-ocid={`toggle-status-${note.id}`}
+                    disabled={
+                      note.approvalStatus !== NoteApprovalStatus.approved
+                    }
                   >
                     <Badge
                       variant={note.isActive ? "default" : "secondary"}
-                      className={`cursor-pointer text-xs ${note.isActive ? "bg-secondary/15 text-secondary border-secondary/30 hover:bg-secondary/25" : "hover:bg-muted"}`}
+                      className={`cursor-pointer text-xs ${note.isActive ? "bg-secondary/15 text-secondary border-secondary/30 hover:bg-secondary/25" : "hover:bg-muted"} ${note.approvalStatus !== NoteApprovalStatus.approved ? "opacity-50 cursor-not-allowed" : ""}`}
                     >
                       {note.isActive ? (
                         <>
@@ -1529,22 +1601,42 @@ function NotesTable({
                   </button>
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex items-center justify-center gap-1.5">
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                    {note.approvalStatus === NoteApprovalStatus.rejected && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 px-2 text-xs gap-1 text-blue-600 border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:border-blue-700 dark:hover:bg-blue-900/20"
+                        onClick={() => onResubmit(note)}
+                        disabled={resubmittingId === note.id}
+                        aria-label="Resubmit note for review"
+                        data-ocid={`resubmit-note-${note.id}`}
+                      >
+                        {resubmittingId === note.id ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="w-3 h-3" />
+                        )}
+                        Resubmit
+                      </Button>
+                    )}
                     {note.isFeatured ? (
                       <Badge className="bg-amber-400/20 text-amber-700 border-amber-400/40 dark:text-amber-400 text-xs gap-1 whitespace-nowrap">
                         ⭐ Featured
                       </Badge>
                     ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 px-2 text-xs hover:bg-amber-400/10 hover:text-amber-700 text-muted-foreground gap-1 whitespace-nowrap"
-                        onClick={() => onFeature(note)}
-                        aria-label="Feature note"
-                        data-ocid={`feature-note-${note.id}`}
-                      >
-                        ⭐ Feature (₹49)
-                      </Button>
+                      note.approvalStatus === NoteApprovalStatus.approved && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2 text-xs hover:bg-amber-400/10 hover:text-amber-700 text-muted-foreground gap-1 whitespace-nowrap"
+                          onClick={() => onFeature(note)}
+                          aria-label="Feature note"
+                          data-ocid={`feature-note-${note.id}`}
+                        >
+                          ⭐ Feature (₹49)
+                        </Button>
+                      )
                     )}
                     <Button
                       variant="ghost"
@@ -1573,6 +1665,8 @@ function NotesTable({
           </tbody>
         </table>
       </div>
+
+      {/* Mobile cards */}
       <div className="md:hidden divide-y divide-border">
         {notes.map((note) => (
           <div
@@ -1596,26 +1690,36 @@ function NotesTable({
               </div>
               <ExamBadge examType={note.examType} />
             </div>
-            <div className="flex items-center gap-4 text-sm">
+            {/* Rejection reason on mobile */}
+            {note.approvalStatus === NoteApprovalStatus.rejected &&
+              note.rejectionReason && (
+                <div
+                  className="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-md px-2 py-1.5"
+                  data-ocid={`mobile-rejection-reason-${note.id}`}
+                >
+                  <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
+                  <span>{note.rejectionReason}</span>
+                </div>
+              )}
+            <div className="flex items-center gap-3 text-sm flex-wrap">
               <span className="font-mono font-bold text-foreground">
                 ₹{Number(note.price)}
               </span>
               <span className="text-muted-foreground">
                 {Number(note.salesCount)} sales
               </span>
-              <span className="font-mono text-secondary font-semibold ml-auto">
-                ₹{Number(note.price) * Number(note.salesCount)}
-              </span>
+              <ApprovalStatusBadge status={note.approvalStatus} />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => onToggle(note)}
+                disabled={note.approvalStatus !== NoteApprovalStatus.approved}
                 data-ocid={`mobile-toggle-${note.id}`}
               >
                 <Badge
                   variant={note.isActive ? "default" : "secondary"}
-                  className={`text-xs cursor-pointer ${note.isActive ? "bg-secondary/15 text-secondary border-secondary/30" : ""}`}
+                  className={`text-xs cursor-pointer ${note.isActive ? "bg-secondary/15 text-secondary border-secondary/30" : ""} ${note.approvalStatus !== NoteApprovalStatus.approved ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
                   {note.isActive ? (
                     <>
@@ -1630,7 +1734,24 @@ function NotesTable({
                   )}
                 </Badge>
               </button>
-              <div className="ml-auto flex gap-1.5">
+              <div className="ml-auto flex gap-1.5 flex-wrap">
+                {note.approvalStatus === NoteApprovalStatus.rejected && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-3 text-xs gap-1 text-blue-600 border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:border-blue-700"
+                    onClick={() => onResubmit(note)}
+                    disabled={resubmittingId === note.id}
+                    data-ocid={`mobile-resubmit-${note.id}`}
+                  >
+                    {resubmittingId === note.id ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3 h-3" />
+                    )}
+                    Resubmit
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -1655,6 +1776,34 @@ function NotesTable({
         ))}
       </div>
     </div>
+  );
+}
+
+// ─── Notes Table (old — approved only, kept for earnings breakdown) ───────────
+
+function NotesTable({
+  notes,
+  onEdit,
+  onDelete,
+  onToggle,
+  onFeature,
+}: {
+  notes: NotePublic[];
+  onEdit: (note: NotePublic) => void;
+  onDelete: (note: NotePublic) => void;
+  onToggle: (note: NotePublic) => void;
+  onFeature: (note: NotePublic) => void;
+}) {
+  return (
+    <MyNotesTable
+      notes={notes}
+      onEdit={onEdit}
+      onDelete={onDelete}
+      onToggle={onToggle}
+      onFeature={onFeature}
+      onResubmit={() => {}}
+      resubmittingId={null}
+    />
   );
 }
 
@@ -2001,6 +2150,75 @@ function DashboardStatsSkeleton() {
 // ─── Upload Panel Tabs ────────────────────────────────────────────────────────
 
 type UploadTab = "single" | "bulk";
+type DashboardTab = "overview" | "my-notes";
+
+// ─── Reputation Panel ─────────────────────────────────────────────────────────
+
+function ReputationPanel({
+  reputation,
+}: { reputation: SellerReputationPublic }) {
+  const hasWarning = reputation.hasWarning;
+  return (
+    <div
+      className={`rounded-xl border px-5 py-4 flex items-start gap-4 ${
+        hasWarning
+          ? "border-red-200 bg-red-50/60 dark:border-red-800/40 dark:bg-red-900/10"
+          : "border-border bg-muted/30"
+      }`}
+      data-ocid="seller-reputation-panel"
+    >
+      <div
+        className={`p-2 rounded-lg shrink-0 ${hasWarning ? "bg-red-100 dark:bg-red-900/30" : "bg-muted"}`}
+      >
+        <Star
+          className={`w-5 h-5 ${hasWarning ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}
+        />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 flex-wrap mb-1">
+          <p className="font-semibold text-sm text-foreground">
+            Seller Reputation
+          </p>
+          {hasWarning && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-900/30 dark:border-red-700 dark:text-red-400">
+              <AlertTriangle className="w-3 h-3" />
+              Reputation Warning
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <div className="flex items-center gap-1.5">
+            <Star className="w-3.5 h-3.5 text-amber-500" />
+            <span className="font-semibold text-foreground">
+              {reputation.avgRating.toFixed(1)}
+            </span>
+            <span className="text-muted-foreground text-xs">
+              avg rating ({Number(reputation.totalRatings)} reviews)
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <AlertCircle
+              className={`w-3.5 h-3.5 ${Number(reputation.disputeCount) > 0 ? "text-red-500" : "text-muted-foreground"}`}
+            />
+            <span
+              className={`font-semibold ${Number(reputation.disputeCount) > 0 ? "text-red-600 dark:text-red-400" : "text-foreground"}`}
+            >
+              {Number(reputation.disputeCount)}
+            </span>
+            <span className="text-muted-foreground text-xs">disputes</span>
+          </div>
+        </div>
+        {hasWarning && (
+          <p className="text-xs text-red-600 dark:text-red-400 mt-1.5">
+            Your account has a low average rating and multiple disputes. Buyers
+            may see a warning on your notes. Improve quality to restore
+            reputation.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
@@ -2014,8 +2232,10 @@ export function SellerDashboardPage() {
 
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [uploadTab, setUploadTab] = useState<UploadTab>("single");
+  const [dashTab, setDashTab] = useState<DashboardTab>("overview");
   const [editingNote, setEditingNote] = useState<NotePublic | null>(null);
   const [deletingNote, setDeletingNote] = useState<NotePublic | null>(null);
+  const [resubmittingId, setResubmittingId] = useState<bigint | null>(null);
 
   const { data: earnings, isLoading: earningsLoading } = useQuery({
     queryKey: ["earnings"],
@@ -2035,6 +2255,16 @@ export function SellerDashboardPage() {
     enabled: !!actor && !!identity && !actorLoading && isAuthenticated,
   });
 
+  // All notes (including pending/rejected) via listMyNotes
+  const { data: allMyNotes, isLoading: allNotesLoading } = useQuery({
+    queryKey: ["my-notes-all"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.listMyNotes();
+    },
+    enabled: !!actor && !actorLoading && isAuthenticated,
+  });
+
   // Verification status
   const { data: isVerified } = useQuery<boolean>({
     queryKey: ["seller-verification-status"],
@@ -2046,6 +2276,17 @@ export function SellerDashboardPage() {
     staleTime: 60_000,
   });
 
+  // Reputation
+  const { data: reputation } = useQuery<SellerReputationPublic | undefined>({
+    queryKey: ["seller-reputation"],
+    queryFn: async () => {
+      if (!actor || !identity) return undefined;
+      return actor.getSellerReputation(identity.getPrincipal());
+    },
+    enabled: !!actor && !!identity && !actorLoading && isAuthenticated,
+    staleTime: 30_000,
+  });
+
   const toggleActive = useMutation({
     mutationFn: async (note: NotePublic) => {
       if (!actor) throw new Error("No actor");
@@ -2053,6 +2294,7 @@ export function SellerDashboardPage() {
     },
     onSuccess: (_, note) => {
       queryClient.invalidateQueries({ queryKey: ["seller-notes"] });
+      queryClient.invalidateQueries({ queryKey: ["my-notes-all"] });
       toast.success(note.isActive ? "Note deactivated" : "Note activated");
     },
     onError: () => toast.error("Failed to update status"),
@@ -2067,6 +2309,7 @@ export function SellerDashboardPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["seller-notes"] });
+      queryClient.invalidateQueries({ queryKey: ["my-notes-all"] });
       toast.success(
         "Note featured! It will appear in the Featured section for 30 days.",
       );
@@ -2075,12 +2318,45 @@ export function SellerDashboardPage() {
       toast.error(err.message || "Failed to feature note"),
   });
 
+  const handleResubmit = async (note: NotePublic) => {
+    if (!actor) return;
+    setResubmittingId(note.id);
+    try {
+      const result = await actor.resubmitNote(note.id);
+      if (result.__kind__ === "ok") {
+        queryClient.invalidateQueries({ queryKey: ["my-notes-all"] });
+        queryClient.invalidateQueries({ queryKey: ["seller-notes"] });
+        toast.success(`"${note.title}" has been resubmitted for admin review.`);
+      } else {
+        toast.error(result.err);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Resubmit failed");
+    } finally {
+      setResubmittingId(null);
+    }
+  };
+
   const isPageLoading = authLoading || actorLoading;
-  const isDataLoading = notesLoading || earningsLoading;
-  const totalNotes = sellerNotes?.length ?? 0;
-  const activeNotes = sellerNotes?.filter((n) => n.isActive).length ?? 0;
-  const totalSales =
-    sellerNotes?.reduce((s, n) => s + Number(n.salesCount), 0) ?? 0;
+  const isDataLoading = notesLoading || earningsLoading || allNotesLoading;
+  const totalNotes = allMyNotes?.length ?? 0;
+  const pendingNotes =
+    allMyNotes?.filter(
+      (n) => n.approvalStatus === NoteApprovalStatus.pending,
+    ) ?? [];
+  const rejectedNotes =
+    allMyNotes?.filter(
+      (n) => n.approvalStatus === NoteApprovalStatus.rejected,
+    ) ?? [];
+  const approvedNotes =
+    allMyNotes?.filter(
+      (n) => n.approvalStatus === NoteApprovalStatus.approved,
+    ) ?? [];
+  const activeNotes = approvedNotes.filter((n) => n.isActive).length;
+  const totalSales = (sellerNotes ?? []).reduce(
+    (s, n) => s + Number(n.salesCount),
+    0,
+  );
   const totalEarnings = Number(earnings ?? 0);
 
   if (!isAuthenticated && !authLoading) return null;
@@ -2128,6 +2404,65 @@ export function SellerDashboardPage() {
       </div>
 
       <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 space-y-8">
+        {/* Pending count alert */}
+        {!isPageLoading && !isDataLoading && pendingNotes.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-center gap-3 px-5 py-4 rounded-xl border border-amber-200 bg-amber-50/80 dark:border-amber-800/50 dark:bg-amber-900/10"
+            data-ocid="pending-notes-alert"
+          >
+            <Clock className="w-5 h-5 text-amber-600 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                {pendingNotes.length} note{pendingNotes.length !== 1 ? "s" : ""}{" "}
+                pending admin approval
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
+                Your notes will appear in the marketplace once reviewed and
+                approved.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDashTab("my-notes")}
+              className="text-xs font-medium text-blue-600 hover:underline shrink-0 dark:text-blue-400"
+              data-ocid="view-pending-notes-link"
+            >
+              View notes →
+            </button>
+          </motion.div>
+        )}
+
+        {/* Rejected notes alert */}
+        {!isPageLoading && !isDataLoading && rejectedNotes.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-center gap-3 px-5 py-4 rounded-xl border border-red-200 bg-red-50/80 dark:border-red-800/50 dark:bg-red-900/10"
+            data-ocid="rejected-notes-alert"
+          >
+            <XCircle className="w-5 h-5 text-red-500 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-red-800 dark:text-red-300">
+                {rejectedNotes.length} note
+                {rejectedNotes.length !== 1 ? "s" : ""} rejected
+              </p>
+              <p className="text-xs text-red-700 dark:text-red-400 mt-0.5">
+                Fix the issues mentioned in the rejection reason and resubmit.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDashTab("my-notes")}
+              className="text-xs font-medium text-blue-600 hover:underline shrink-0 dark:text-blue-400"
+              data-ocid="view-rejected-notes-link"
+            >
+              View & Resubmit →
+            </button>
+          </motion.div>
+        )}
+
         {/* Stats */}
         {isPageLoading || isDataLoading ? (
           <DashboardStatsSkeleton />
@@ -2163,6 +2498,11 @@ export function SellerDashboardPage() {
               colorClass="text-primary"
             />
           </motion.div>
+        )}
+
+        {/* Reputation */}
+        {!isPageLoading && reputation && (
+          <ReputationPanel reputation={reputation} />
         )}
 
         {/* Verification Status */}
@@ -2221,7 +2561,6 @@ export function SellerDashboardPage() {
                 data-ocid="upload-form-panel"
               >
                 <div className="px-5 py-4 bg-primary/5 border-b border-border/60 flex items-center justify-between">
-                  {/* Tabs */}
                   <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
                     <button
                       type="button"
@@ -2269,73 +2608,178 @@ export function SellerDashboardPage() {
           )}
         </AnimatePresence>
 
-        {/* Notes Table */}
+        {/* Tab Switcher: Overview / My Notes */}
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2">
-              <FileText className="w-5 h-5 text-muted-foreground" />
-              Your Notes
+          <div
+            className="flex items-center gap-1 bg-muted rounded-lg p-1 w-fit mb-6"
+            data-ocid="dashboard-tabs"
+          >
+            <button
+              type="button"
+              className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-md transition-colors ${dashTab === "overview" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              onClick={() => setDashTab("overview")}
+              data-ocid="dash-tab-overview"
+            >
+              <BarChart2 className="w-3.5 h-3.5" />
+              Overview
+            </button>
+            <button
+              type="button"
+              className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-md transition-colors ${dashTab === "my-notes" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              onClick={() => setDashTab("my-notes")}
+              data-ocid="dash-tab-my-notes"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              My Notes
               {totalNotes > 0 && (
-                <span className="text-sm font-normal text-muted-foreground">
-                  ({totalNotes})
+                <span className="ml-1 bg-primary/15 text-primary text-xs font-bold rounded-full px-1.5 py-0.5">
+                  {totalNotes}
                 </span>
               )}
-            </h2>
+              {pendingNotes.length > 0 && (
+                <span className="ml-1 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 text-xs font-bold rounded-full px-1.5 py-0.5">
+                  {pendingNotes.length} pending
+                </span>
+              )}
+            </button>
           </div>
-          {isPageLoading || isDataLoading ? (
-            <LoadingSkeleton variant="list" count={4} />
-          ) : !sellerNotes || sellerNotes.length === 0 ? (
-            <EmptyState
-              variant="seller"
-              onAction={() => setShowUploadForm(true)}
-              data-ocid="seller-empty-state"
-            />
-          ) : (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.3 }}
-            >
-              <NotesTable
-                notes={sellerNotes}
-                onEdit={setEditingNote}
-                onDelete={setDeletingNote}
-                onToggle={(note) => toggleActive.mutate(note)}
-                onFeature={(note) => featureNote.mutate(note)}
-              />
-            </motion.div>
+
+          {dashTab === "overview" && (
+            <div className="space-y-8">
+              {/* Approved Notes Table */}
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-muted-foreground" />
+                    Approved Notes
+                    {approvedNotes.length > 0 && (
+                      <span className="text-sm font-normal text-muted-foreground">
+                        ({approvedNotes.length})
+                      </span>
+                    )}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setDashTab("my-notes")}
+                    className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                    data-ocid="view-all-notes-link"
+                  >
+                    View all notes →
+                  </button>
+                </div>
+                {isPageLoading || isDataLoading ? (
+                  <LoadingSkeleton variant="list" count={4} />
+                ) : approvedNotes.length === 0 ? (
+                  <EmptyState
+                    variant="seller"
+                    onAction={() => setShowUploadForm(true)}
+                    data-ocid="seller-empty-state"
+                  />
+                ) : (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <NotesTable
+                      notes={approvedNotes}
+                      onEdit={setEditingNote}
+                      onDelete={setDeletingNote}
+                      onToggle={(note) => toggleActive.mutate(note)}
+                      onFeature={(note) => featureNote.mutate(note)}
+                    />
+                  </motion.div>
+                )}
+              </div>
+
+              {/* Earnings Breakdown */}
+              {(sellerNotes ?? []).length > 0 && (
+                <div>
+                  <Separator className="mb-6" />
+                  <EarningsBreakdown notes={sellerNotes ?? []} />
+                </div>
+              )}
+
+              {/* Earnings Trend Chart */}
+              {isAuthenticated && !isPageLoading && (
+                <div>
+                  <Separator className="mb-6" />
+                  <EarningsChart />
+                </div>
+              )}
+
+              {/* Payout History */}
+              {isAuthenticated && !isPageLoading && (
+                <div>
+                  <Separator className="mb-6" />
+                  <PayoutHistory
+                    sellerName={
+                      identity
+                        ? `${identity.getPrincipal().toText().slice(0, 12)}…`
+                        : "Seller"
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {dashTab === "my-notes" && (
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-muted-foreground" />
+                  All My Notes
+                  {totalNotes > 0 && (
+                    <span className="text-sm font-normal text-muted-foreground">
+                      ({totalNotes})
+                    </span>
+                  )}
+                </h2>
+                {/* Status legend */}
+                <div className="hidden sm:flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                    Approved
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
+                    Pending
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
+                    Rejected
+                  </span>
+                </div>
+              </div>
+              {isPageLoading || isDataLoading ? (
+                <LoadingSkeleton variant="list" count={4} />
+              ) : !allMyNotes || allMyNotes.length === 0 ? (
+                <EmptyState
+                  variant="seller"
+                  onAction={() => setShowUploadForm(true)}
+                  data-ocid="my-notes-empty-state"
+                />
+              ) : (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <MyNotesTable
+                    notes={allMyNotes}
+                    onEdit={setEditingNote}
+                    onDelete={setDeletingNote}
+                    onToggle={(note) => toggleActive.mutate(note)}
+                    onFeature={(note) => featureNote.mutate(note)}
+                    onResubmit={handleResubmit}
+                    resubmittingId={resubmittingId}
+                  />
+                </motion.div>
+              )}
+            </div>
           )}
         </div>
-
-        {/* Earnings Breakdown */}
-        {sellerNotes && sellerNotes.length > 0 && (
-          <div>
-            <Separator className="mb-6" />
-            <EarningsBreakdown notes={sellerNotes} />
-          </div>
-        )}
-
-        {/* Earnings Trend Chart */}
-        {isAuthenticated && !isPageLoading && (
-          <div>
-            <Separator className="mb-6" />
-            <EarningsChart />
-          </div>
-        )}
-
-        {/* Payout History */}
-        {isAuthenticated && !isPageLoading && (
-          <div>
-            <Separator className="mb-6" />
-            <PayoutHistory
-              sellerName={
-                identity
-                  ? `${identity.getPrincipal().toText().slice(0, 12)}…`
-                  : "Seller"
-              }
-            />
-          </div>
-        )}
 
         {/* Quick link */}
         <div className="text-center pb-4">
@@ -2344,7 +2788,7 @@ export function SellerDashboardPage() {
             <button
               type="button"
               onClick={() => navigate({ to: "/marketplace" })}
-              className="text-primary hover:underline font-medium"
+              className="text-blue-600 hover:underline font-medium dark:text-blue-400"
             >
               Browse Marketplace →
             </button>

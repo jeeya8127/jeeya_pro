@@ -18,6 +18,7 @@ import ReferralMixin "mixins/referral-api";
 import EarningsMixin "mixins/earnings-api";
 import CouponsMixin "mixins/coupons-api";
 import NotificationsMixin "mixins/notifications-api";
+import DisputesMixin "mixins/disputes-reputation-alerts-api";
 import NotesLib "lib/notes";
 import PurchasesLib "lib/purchases";
 import FlagsLib "lib/flags";
@@ -28,6 +29,7 @@ import ReferralLib "lib/referral";
 import CouponsLib "lib/coupons";
 import SecurityLib "lib/security";
 import NotificationsLib "lib/notifications";
+import DisputesLib "lib/disputes-reputation-alerts";
 import Common "types/common";
 import NoteTypes "types/notes";
 import PurchaseTypes "types/purchases";
@@ -37,10 +39,10 @@ import WalletTypes "types/wallet";
 import RatingTypes "types/ratings";
 import ReferralTypes "types/referral";
 import CouponTypes "types/coupons";
+import DisputeTypes "types/disputes-reputation-alerts";
+import Migration "migration";
 
-
-
-
+(with migration = Migration.run)
 actor {
   // Authorization
   let accessControlState = AccessControl.initState();
@@ -129,6 +131,16 @@ actor {
   // Security / rate limiting state — shared across sensitive operations
   let securityState : SecurityLib.State = SecurityLib.initState();
 
+  // Disputes, reputation alerts, fraud alerts state
+  let disputesState : DisputesLib.State = {
+    disputes = Map.empty<Common.DisputeId, DisputeTypes.Dispute>();
+    sellerReputations = Map.empty<Common.UserId, DisputeTypes.SellerReputation>();
+    fraudAlerts = Map.empty<Common.FraudAlertId, DisputeTypes.FraudAlert>();
+    noteRejections = List.empty<DisputeTypes.NoteRejection>();
+    var nextDisputeId = 1;
+    var nextFraudAlertId = 1;
+  };
+
   // Stripe configuration
   let stripeConfig = { var config : ?Stripe.StripeConfiguration = null };
 
@@ -172,12 +184,13 @@ actor {
   include NotesMixin(accessControlState, notesState, walletState);
   include PurchasesMixin(accessControlState, notesState, purchasesState, stripeConfig, transform, walletState, adminState, couponsState, securityState, notificationsState);
   include FlagsMixin(accessControlState, flagsState);
-  include AdminMixin(accessControlState, adminState, notes, purchases, walletState, notificationsState, verifiedSellers);
+  include AdminMixin(accessControlState, adminState, notes, purchases, walletState, notificationsState, verifiedSellers, notesState, disputesState);
   include WalletMixin(accessControlState, walletState, stripeConfig, transform, securityState);
-  include RatingsMixin(accessControlState, ratingsState, purchasesState, securityState);
+  include RatingsMixin(accessControlState, ratingsState, purchasesState, securityState, disputesState);
   include ChatbotMixin(accessControlState, transform);
   include ReferralMixin(accessControlState, referralState, walletState, notificationsState);
   include EarningsMixin(accessControlState, walletState, adminState);
   include CouponsMixin(accessControlState, couponsState, notesState, notificationsState, walletState);
   include NotificationsMixin(accessControlState, notificationsState, walletState);
+  include DisputesMixin(accessControlState, disputesState, notes, purchases, walletState, notificationsState);
 };

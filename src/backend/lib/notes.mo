@@ -36,6 +36,8 @@ module {
       courseType = note.courseType;
       isFeatured = note.isFeatured;
       featureExpiryTimestamp = note.featureExpiryTimestamp;
+      approvalStatus = note.approvalStatus;
+      rejectionReason = note.rejectionReason;
     };
   };
 
@@ -102,7 +104,7 @@ module {
 
   public func getSellerNotes(state : State, sellerId : Common.UserId) : [NoteTypes.NotePublic] {
     state.notes.values().filter(func(note) {
-      note.sellerId == sellerId
+      note.sellerId == sellerId and note.isActive
     }).map<NoteTypes.Note, NoteTypes.NotePublic>(toPublic).toArray();
   };
 
@@ -224,12 +226,14 @@ module {
       sellerId;
       createdAt = Time.now();
       var salesCount = 0;
-      var isActive = true;
+      var isActive = false;        // INACTIVE by default — requires admin approval
       var flagged = false;
       var collegeName = input.collegeName;
       var courseType = input.courseType;
       var isFeatured = false;
       var featureExpiryTimestamp = null;
+      var approvalStatus = #pending; // must be approved by admin before visible
+      var rejectionReason = null;
     };
     state.notes.add(id, note);
     toPublic(note);
@@ -284,5 +288,34 @@ module {
     state.notes.values().filter(func(note) {
       note.flagged
     }).map<NoteTypes.Note, NoteTypes.NotePublic>(toPublic).toArray();
+  };
+
+  // Seller: returns ALL notes by caller regardless of approvalStatus or isActive
+  public func getMyNotes(state : State, sellerId : Common.UserId) : [NoteTypes.NotePublic] {
+    state.notes.values().filter(func(note) {
+      note.sellerId == sellerId
+    }).map<NoteTypes.Note, NoteTypes.NotePublic>(toPublic).toArray();
+  };
+
+  // Admin: returns all notes with approvalStatus=#pending
+  public func getPendingNotes(state : State) : [NoteTypes.NotePublic] {
+    state.notes.values().filter(func(note) {
+      note.approvalStatus == #pending
+    }).map<NoteTypes.Note, NoteTypes.NotePublic>(toPublic).toArray();
+  };
+
+  // Seller: re-submit a rejected note for admin review
+  public func resubmitNote(state : State, sellerId : Common.UserId, noteId : Common.NoteId) : { #ok : NoteTypes.NotePublic; #err : Text } {
+    switch (state.notes.get(noteId)) {
+      case null #err("Note not found");
+      case (?note) {
+        if (note.sellerId != sellerId) return #err("Unauthorized: Only the seller can resubmit this note");
+        if (note.approvalStatus != #rejected) return #err("Only rejected notes can be resubmitted");
+        note.approvalStatus := #pending;
+        note.rejectionReason := null;
+        note.isActive := false;
+        #ok(toPublic(note));
+      };
+    };
   };
 };

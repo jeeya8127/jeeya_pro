@@ -5,12 +5,14 @@ import RatingTypes "../types/ratings";
 import RatingsLib "../lib/ratings";
 import PurchasesLib "../lib/purchases";
 import SecurityLib "../lib/security";
+import DisputesLib "../lib/disputes-reputation-alerts";
 
 mixin (
   accessControlState : AccessControl.AccessControlState,
   ratingsState : RatingsLib.State,
   purchasesState : PurchasesLib.State,
   securityState : SecurityLib.State,
+  disputesState : DisputesLib.State,
 ) {
   public shared ({ caller }) func createRating(input : RatingTypes.CreateRatingInput) : async RatingTypes.RatingPublic {
     if (caller.isAnonymous()) {
@@ -22,7 +24,15 @@ mixin (
     if (not SecurityLib.checkRateLimit(securityState, caller)) {
       Runtime.trap("Rate limit exceeded: too many review submissions. Please wait before trying again.");
     };
-    RatingsLib.createRating(ratingsState, purchasesState, caller, input);
+    let result = RatingsLib.createRating(ratingsState, purchasesState, caller, input);
+    // Update seller reputation after each rating
+    switch (purchasesState.notes.get(input.noteId)) {
+      case (?note) {
+        DisputesLib.updateReputationRating(disputesState, note.sellerId, input.score.toFloat());
+      };
+      case null {};
+    };
+    result;
   };
 
   public query func getRatingsForNote(noteId : Common.NoteId) : async [RatingTypes.RatingPublic] {

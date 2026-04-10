@@ -6,4 +6,6 @@ module {
   public type WithdrawalRequestId = Nat;
   public type CouponId = Nat;
   public type Timestamp = Int;
+  public type DisputeId = Nat;
+  public type FraudAlertId = Nat;
 };

@@ -168,6 +168,20 @@ mixin (
     NotesLib.getFeaturedNotes(notesState);
   };
 
+  // Seller: list ALL their own notes including pending and rejected (with approvalStatus and rejectionReason)
+  public shared query ({ caller }) func listMyNotes() : async [NoteTypes.NotePublic] {
+    if (caller.isAnonymous()) return [];
+    NotesLib.getMyNotes(notesState, caller);
+  };
+
+  // Seller: re-submit a rejected note for admin review
+  public shared ({ caller }) func resubmitNote(noteId : Common.NoteId) : async { #ok : NoteTypes.NotePublic; #err : Text } {
+    if (not AccessControl.hasPermission(accessControlState, caller, #user)) {
+      return #err("Unauthorized: Must be logged in to resubmit a note");
+    };
+    NotesLib.resubmitNote(notesState, caller, noteId);
+  };
+
   // Seller pays ₹49 from their wallet to feature their own note for 30 days
   public shared ({ caller }) func featureMyNote(noteId : Common.NoteId) : async { #ok : NoteTypes.NotePublic; #err : Text } {
     if (not AccessControl.hasPermission(accessControlState, caller, #user)) {

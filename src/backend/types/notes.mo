@@ -241,6 +241,13 @@ module {
     ]
   };
 
+  // Note approval lifecycle: all new notes start as #pending and require admin approval
+  public type NoteApprovalStatus = {
+    #pending;
+    #approved;
+    #rejected;
+  };
+
   public type Note = {
     id : Common.NoteId;
     var title : Text;
@@ -252,12 +259,14 @@ module {
     sellerId : Common.UserId;
     createdAt : Common.Timestamp;
     var salesCount : Nat;
-    var isActive : Bool;
+    var isActive : Bool;       // false until admin approves; set to true on approval
     var flagged : Bool;
-    var collegeName : ?Text;  // optional college name, free text
-    var courseType : ?Text;   // optional course sub-category (e.g. "Computer Science")
-    var isFeatured : Bool;            // whether the note is promoted in listings
+    var collegeName : ?Text;   // optional college name, free text
+    var courseType : ?Text;    // optional course sub-category (e.g. "Computer Science")
+    var isFeatured : Bool;             // whether the note is promoted in listings
     var featureExpiryTimestamp : ?Common.Timestamp; // null = not featured; set = featured until this time
+    var approvalStatus : NoteApprovalStatus; // tracks admin review state
+    var rejectionReason : ?Text;             // populated when approvalStatus = #rejected
   };
 
   // Shared (API) version — no var fields
@@ -278,6 +287,8 @@ module {
     courseType : ?Text;
     isFeatured : Bool;
     featureExpiryTimestamp : ?Common.Timestamp;
+    approvalStatus : NoteApprovalStatus;
+    rejectionReason : ?Text;
   };
 
   public type NoteFilter = {

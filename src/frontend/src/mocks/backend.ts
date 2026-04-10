@@ -1,6 +1,9 @@
 import type { backendInterface, ExamType, UserRole, NotePublic, Purchase, FlagReportPublic, StripeSessionStatus, TransformationOutput, RatingPublic, _ImmutableObjectStorageCreateCertificateResult, _ImmutableObjectStorageRefillResult, NotifPublic } from "../backend";
-import { PayoutStatus, WithdrawalStatus, NotifType } from "../backend";
+import { NoteApprovalStatus, PayoutStatus, NotifType } from "../backend";
 import { Principal } from "@icp-sdk/core/principal";
+
+// WithdrawalStatus == NoteApprovalStatus (same enum values)
+const WithdrawalStatus = NoteApprovalStatus;
 
 const samplePrincipal = Principal.fromText("2vxsx-fae");
 
@@ -12,6 +15,7 @@ function makeNote(id: number, title: string, subject: string, examType: string, 
     createdAt: BigInt(Date.now()) * BigInt(1000000),
     description: `High-quality study notes for ${title}. Covers all important topics with clear explanations and practice questions.`,
     isActive: true,
+    approvalStatus: NoteApprovalStatus.approved,
     fileId: { getBytes: async () => new Uint8Array(), getDirectURL: () => `https://example.com/file${id}`, withUploadProgress: () => ({} as unknown as import("../backend").ExternalBlob) } as unknown as import("../backend").ExternalBlob,
     salesCount: BigInt(salesCount),
     sellerId: samplePrincipal,
@@ -43,7 +47,7 @@ const allNotes: NotePublic[] = [
   collegeNote1, collegeNote2, collegeNote3, collegeNote4, collegeNote5, collegeNote6, collegeNote7, collegeNote8,
 ];
 
-function mockWithdrawal(id: bigint, amount: bigint, status: WithdrawalStatus): import("../backend").WithdrawalRequest {
+function mockWithdrawal(id: bigint, amount: bigint, status: typeof WithdrawalStatus[keyof typeof WithdrawalStatus]): import("../backend").WithdrawalRequest {
   return {
     id,
     userId: samplePrincipal,
@@ -67,6 +71,7 @@ export const mockBackend: backendInterface = {
     createdAt: BigInt(Date.now()) * BigInt(1000000),
     description: input.description,
     isActive: true,
+    approvalStatus: NoteApprovalStatus.pending,
     fileId: input.fileId,
     salesCount: BigInt(0),
     sellerId: samplePrincipal,
@@ -305,6 +310,7 @@ export const mockBackend: backendInterface = {
       createdAt: BigInt(Date.now()) * BigInt(1000000),
       description: input.description,
       isActive: true,
+      approvalStatus: NoteApprovalStatus.pending,
       fileId: input.fileId,
       salesCount: BigInt(0),
       sellerId: samplePrincipal,
@@ -474,4 +480,52 @@ export const mockBackend: backendInterface = {
   getSellerVerifiedAt: async (_userId) => null,
   verifySeller: async (_userId) => undefined,
   unverifySeller: async (_userId) => undefined,
+  // ── Note Approval Queue ────────────────────────────────────────────────────────
+  getPendingNotes: async () => [],
+  rejectNote: async (_noteId, _reason) => undefined,
+  // ── Disputes ─────────────────────────────────────────────────────────────────
+  adminListAllDisputes: async () => [],
+  adminResolveDispute: async (_input) => true,
+  // ── Dispute (buyer/seller) ────────────────────────────────────────────────────
+  createDispute: async (_input, _sellerId) => ({
+    id: BigInt(1),
+    purchaseId: BigInt(1),
+    noteId: BigInt(1),
+    buyerId: samplePrincipal,
+    sellerId: samplePrincipal,
+    reason: "other" as import("../backend").DisputeReason,
+    description: "",
+    buyerMessage: "",
+    status: NoteApprovalStatus.pending as unknown as import("../backend").DisputePublic["status"],
+    createdAt: BigInt(Date.now()) * BigInt(1000000),
+  }),
+  getDisputesAgainstMe: async () => [],
+  getMyDisputes: async () => [],
+  respondToDispute: async (_disputeId, _response) => true,
+  // ── Note Rejection / Resubmission ─────────────────────────────────────────────
+  getNoteRejection: async (_noteId) => null,
+  resubmitNote: async (_noteId) => ({ __kind__: "err" as const, err: "Mock" }),
+  listMyNotes: async () => allNotes.filter((n) => n.sellerId === samplePrincipal),
+  sellerHasReputationWarning: async (_sellerId) => false,
+  // ── Fraud Alerts ─────────────────────────────────────────────────────────────
+  adminCreateFraudAlert: async (_sellerId, _reason, _disputeCount) => ({
+    id: BigInt(1),
+    sellerId: samplePrincipal,
+    reason: _reason,
+    disputeCount: _disputeCount,
+    createdAt: BigInt(Date.now()) * BigInt(1000000),
+    resolved: false,
+  }),
+  adminListFraudAlerts: async (_resolvedOnly) => [],
+  adminResolveFraudAlert: async (_alertId) => true,
+  // ── Seller Reputation ─────────────────────────────────────────────────────────
+  getSellerReputation: async (_sellerId) => ({
+    totalRatings: BigInt(0),
+    lastCalculated: BigInt(Date.now()) * BigInt(1000000),
+    disputeCount: BigInt(0),
+    successfulDisputeCount: BigInt(0),
+    hasWarning: false,
+    sellerId: samplePrincipal,
+    avgRating: 5.0,
+  }),
 };

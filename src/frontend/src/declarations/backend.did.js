@@ -20,8 +20,52 @@ export const _ImmutableObjectStorageRefillResult = IDL.Record({
   'topped_up_amount' : IDL.Opt(IDL.Nat),
 });
 export const CouponId = IDL.Nat;
-export const NoteId = IDL.Nat;
 export const UserId = IDL.Principal;
+export const FraudAlertId = IDL.Nat;
+export const Timestamp = IDL.Int;
+export const FraudAlertPublic = IDL.Record({
+  'id' : FraudAlertId,
+  'resolved' : IDL.Bool,
+  'createdAt' : Timestamp,
+  'disputeCount' : IDL.Nat,
+  'sellerId' : UserId,
+  'reason' : IDL.Text,
+});
+export const DisputeId = IDL.Nat;
+export const DisputeStatus = IDL.Variant({
+  'pending' : IDL.Null,
+  'approved' : IDL.Null,
+  'rejected' : IDL.Null,
+});
+export const NoteId = IDL.Nat;
+export const PurchaseId = IDL.Nat;
+export const DisputeReason = IDL.Variant({
+  'plagiarized' : IDL.Null,
+  'other' : IDL.Null,
+  'notAsDescribed' : IDL.Null,
+  'technicalIssues' : IDL.Null,
+  'poorQuality' : IDL.Null,
+});
+export const DisputePublic = IDL.Record({
+  'id' : DisputeId,
+  'status' : DisputeStatus,
+  'buyerMessage' : IDL.Text,
+  'noteId' : NoteId,
+  'createdAt' : Timestamp,
+  'sellerResponse' : IDL.Opt(IDL.Text),
+  'description' : IDL.Text,
+  'adminDecision' : IDL.Opt(IDL.Text),
+  'buyerId' : UserId,
+  'sellerId' : UserId,
+  'purchaseId' : PurchaseId,
+  'resolvedAt' : IDL.Opt(Timestamp),
+  'reason' : DisputeReason,
+});
+export const ResolveDisputeInput = IDL.Record({
+  'status' : DisputeStatus,
+  'adminDecision' : IDL.Text,
+  'disputeId' : DisputeId,
+});
 export const WithdrawalRequestId = IDL.Nat;
 export const WithdrawalStatus = IDL.Variant({
   'pending' : IDL.Null,
@@ -34,7 +78,6 @@ export const BankAccountDetails = IDL.Record({
   'bankName' : IDL.Text,
   'accountNumber' : IDL.Text,
 });
-export const Timestamp = IDL.Int;
 export const PayoutStatus = IDL.Variant({
   'pending' : IDL.Null,
   'completed' : IDL.Null,
@@ -89,6 +132,13 @@ export const CouponCodePublic = IDL.Record({
   'discountPercent' : IDL.Nat,
   'isActive' : IDL.Bool,
   'maxUses' : IDL.Nat,
+});
+export const CreateDisputeInput = IDL.Record({
+  'buyerMessage' : IDL.Text,
+  'noteId' : NoteId,
+  'description' : IDL.Text,
+  'purchaseId' : PurchaseId,
+  'reason' : DisputeReason,
 });
 export const ExternalBlob = IDL.Vec(IDL.Nat8);
 export const ExamType = IDL.Variant({
@@ -208,14 +258,21 @@ export const CreateNoteInput = IDL.Record({
   'examType' : ExamType,
   'courseType' : IDL.Opt(IDL.Text),
 });
+export const NoteApprovalStatus = IDL.Variant({
+  'pending' : IDL.Null,
+  'approved' : IDL.Null,
+  'rejected' : IDL.Null,
+});
 export const NotePublic = IDL.Record({
   'id' : NoteId,
   'title' : IDL.Text,
   'subject' : IDL.Text,
   'collegeName' : IDL.Opt(IDL.Text),
   'createdAt' : Timestamp,
+  'rejectionReason' : IDL.Opt(IDL.Text),
   'description' : IDL.Text,
   'isActive' : IDL.Bool,
+  'approvalStatus' : NoteApprovalStatus,
   'fileId' : ExternalBlob,
   'isFeatured' : IDL.Bool,
   'featureExpiryTimestamp' : IDL.Opt(Timestamp),
@@ -263,7 +320,6 @@ export const AdminStats = IDL.Record({
   'commissionRate' : IDL.Nat,
   'totalRevenue' : IDL.Nat,
 });
-export const PurchaseId = IDL.Nat;
 export const CommissionRecord = IDL.Record({
   'noteId' : NoteId,
   'recordedAt' : Timestamp,
@@ -307,6 +363,8 @@ export const EarningsTrend = IDL.Record({
   'periods' : IDL.Vec(EarningsPeriod),
 });
 export const NotifType = IDL.Variant({
+  'noteRejected' : IDL.Null,
+  'disputeFiled' : IDL.Null,
   'withdrawalApproved' : IDL.Null,
   'referralBonusApproved' : IDL.Null,
   'withdrawalRejected' : IDL.Null,
@@ -315,8 +373,10 @@ export const NotifType = IDL.Variant({
   'purchaseConfirmed' : IDL.Null,
   'newCoupon' : IDL.Null,
   'noteRemoved' : IDL.Null,
+  'disputeApproved' : IDL.Null,
   'earningsCredited' : IDL.Null,
   'noteApproved' : IDL.Null,
+  'disputeRejected' : IDL.Null,
 });
 export const NotifPublic = IDL.Record({
   'id' : IDL.Nat,
@@ -346,9 +406,23 @@ export const ReferralStats = IDL.Record({
   ),
   'inviteLink' : IDL.Text,
 });
+export const NoteRejection = IDL.Record({
+  'noteId' : NoteId,
+  'rejectedAt' : Timestamp,
+  'reason' : IDL.Text,
+});
 export const PlatformSettings = IDL.Record({
   'maintenanceMode' : IDL.Bool,
   'commissionRate' : IDL.Nat,
+});
+export const SellerReputationPublic = IDL.Record({
+  'totalRatings' : IDL.Nat,
+  'lastCalculated' : Timestamp,
+  'disputeCount' : IDL.Nat,
+  'successfulDisputeCount' : IDL.Nat,
+  'hasWarning' : IDL.Bool,
+  'sellerId' : UserId,
+  'avgRating' : IDL.Float64,
 });
 export const StripeSessionStatus = IDL.Variant({
   'completed' : IDL.Record({
@@ -461,6 +535,19 @@ export const idlService = IDL.Service({
       [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
       [],
     ),
+  'adminCreateFraudAlert' : IDL.Func(
+      [UserId, IDL.Text, IDL.Nat],
+      [FraudAlertPublic],
+      [],
+    ),
+  'adminListAllDisputes' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
+  'adminListFraudAlerts' : IDL.Func(
+      [IDL.Opt(IDL.Bool)],
+      [IDL.Vec(FraudAlertPublic)],
+      ['query'],
+    ),
+  'adminResolveDispute' : IDL.Func([ResolveDisputeInput], [IDL.Bool], []),
+  'adminResolveFraudAlert' : IDL.Func([FraudAlertId], [IDL.Bool], []),
   'applyReferralCode' : IDL.Func(
       [IDL.Text],
       [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
@@ -496,6 +583,7 @@ export const idlService = IDL.Service({
       [IDL.Variant({ 'ok' : CouponCodePublic, 'err' : IDL.Text })],
       [],
     ),
+  'createDispute' : IDL.Func([CreateDisputeInput, UserId], [DisputePublic], []),
   'createNote' : IDL.Func([CreateNoteInput], [NotePublic], []),
   'createNoteCheckoutSession' : IDL.Func(
       [NoteId, IDL.Text, IDL.Text],
@@ -537,6 +625,7 @@ export const idlService = IDL.Service({
   'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
   'getColleges' : IDL.Func([], [IDL.Vec(IDL.Text)], ['query']),
   'getCommissionRecords' : IDL.Func([], [IDL.Vec(CommissionRecord)], ['query']),
+  'getDisputesAgainstMe' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
   'getEarningTransactions' : IDL.Func(
       [],
       [IDL.Vec(WalletTransaction)],
@@ -546,6 +635,7 @@ export const idlService = IDL.Service({
   'getExamTypeLabels' : IDL.Func([], [IDL.Vec(ExamTypeLabel)], ['query']),
   'getFeaturedNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
   'getFlagReports' : IDL.Func([], [IDL.Vec(FlagReportPublic)], ['query']),
+  'getMyDisputes' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
   'getMyEarningsTrend' : IDL.Func([IDL.Nat], [EarningsTrend], []),
   'getMyNotifications' : IDL.Func([], [IDL.Vec(NotifPublic)], ['query']),
   'getMyPurchases' : IDL.Func([], [IDL.Vec(Purchase)], ['query']),
@@ -558,10 +648,12 @@ export const idlService = IDL.Service({
       ['query'],
     ),
   'getNoteById' : IDL.Func([NoteId], [IDL.Opt(NotePublic)], ['query']),
+  'getNoteRejection' : IDL.Func([NoteId], [IDL.Opt(NoteRejection)], ['query']),
   'getNotesByCategory' : IDL.Func([ExamType], [IDL.Vec(NotePublic)], ['query']),
   'getNotesByCollege' : IDL.Func([IDL.Text], [IDL.Vec(NotePublic)], ['query']),
   'getNotesByCourse' : IDL.Func([IDL.Text], [IDL.Vec(NotePublic)], ['query']),
   'getPayoutSchedule' : IDL.Func([], [IDL.Vec(WithdrawalRequest)], ['query']),
+  'getPendingNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
   'getPendingWithdrawals' : IDL.Func(
       [],
       [IDL.Vec(WithdrawalRequest)],
@@ -585,6 +677,11 @@ export const idlService = IDL.Service({
     ),
   'getRatingsForNote' : IDL.Func([NoteId], [IDL.Vec(RatingPublic)], ['query']),
   'getSellerNotes' : IDL.Func([UserId], [IDL.Vec(NotePublic)], ['query']),
+  'getSellerReputation' : IDL.Func(
+      [UserId],
+      [SellerReputationPublic],
+      ['query'],
+    ),
   'getSellerVerifiedAt' : IDL.Func([UserId], [IDL.Opt(Timestamp)], ['query']),
   'getStripeSessionStatus' : IDL.Func([IDL.Text], [StripeSessionStatus], []),
   'getTransactionHistory' : IDL.Func(
@@ -598,6 +695,7 @@ export const idlService = IDL.Service({
   'isStripeConfigured' : IDL.Func([], [IDL.Bool], ['query']),
   'listAllCoupons' : IDL.Func([], [IDL.Vec(CouponCodePublic)], ['query']),
   'listAllUsers' : IDL.Func([ListUsersInput], [IDL.Vec(UserRecord)], ['query']),
+  'listMyNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
   'listNotes' : IDL.Func([NoteFilter], [IDL.Vec(NotePublic)], ['query']),
   'markAllNotificationsRead' : IDL.Func([], [], []),
   'markNoteFeatured' : IDL.Func([NoteId, IDL.Bool], [], []),
@@ -615,6 +713,7 @@ export const idlService = IDL.Service({
   'purchaseNote' : IDL.Func([NoteId], [PurchaseResult], []),
   'purchaseWithCoupon' : IDL.Func([NoteId, IDL.Text], [PurchaseResult], []),
   'reinstateUser' : IDL.Func([UserId], [], []),
+  'rejectNote' : IDL.Func([NoteId, IDL.Text], [], []),
   'rejectWithdrawal' : IDL.Func(
       [WithdrawalRequestId, IDL.Text],
       [IDL.Variant({ 'ok' : WithdrawalRequest, 'err' : IDL.Text })],
@@ -629,6 +728,13 @@ export const idlService = IDL.Service({
     ),
   'resolveFlag' : IDL.Func([FlagReportId, IDL.Bool], [], []),
   'resolveFlagReport' : IDL.Func([FlagReportId, IDL.Bool], [], []),
+  'respondToDispute' : IDL.Func([DisputeId, IDL.Text], [IDL.Bool], []),
+  'resubmitNote' : IDL.Func(
+      [NoteId],
+      [IDL.Variant({ 'ok' : NotePublic, 'err' : IDL.Text })],
+      [],
+    ),
+  'sellerHasReputationWarning' : IDL.Func([UserId], [IDL.Bool], ['query']),
   'sendBroadcastNotification' : IDL.Func([IDL.Text, IDL.Text], [], []),
   'setStripeConfiguration' : IDL.Func([StripeConfiguration], [], []),
   'submitFlagReport' : IDL.Func([FlagNoteInput], [FlagReportPublic], []),
@@ -664,8 +770,52 @@ export const idlFactory = ({ IDL }) => {
     'topped_up_amount' : IDL.Opt(IDL.Nat),
   });
   const CouponId = IDL.Nat;
-  const NoteId = IDL.Nat;
   const UserId = IDL.Principal;
+  const FraudAlertId = IDL.Nat;
+  const Timestamp = IDL.Int;
+  const FraudAlertPublic = IDL.Record({
+    'id' : FraudAlertId,
+    'resolved' : IDL.Bool,
+    'createdAt' : Timestamp,
+    'disputeCount' : IDL.Nat,
+    'sellerId' : UserId,
+    'reason' : IDL.Text,
+  });
+  const DisputeId = IDL.Nat;
+  const DisputeStatus = IDL.Variant({
+    'pending' : IDL.Null,
+    'approved' : IDL.Null,
+    'rejected' : IDL.Null,
+  });
+  const NoteId = IDL.Nat;
+  const PurchaseId = IDL.Nat;
+  const DisputeReason = IDL.Variant({
+    'plagiarized' : IDL.Null,
+    'other' : IDL.Null,
+    'notAsDescribed' : IDL.Null,
+    'technicalIssues' : IDL.Null,
+    'poorQuality' : IDL.Null,
+  });
+  const DisputePublic = IDL.Record({
+    'id' : DisputeId,
+    'status' : DisputeStatus,
+    'buyerMessage' : IDL.Text,
+    'noteId' : NoteId,
+    'createdAt' : Timestamp,
+    'sellerResponse' : IDL.Opt(IDL.Text),
+    'description' : IDL.Text,
+    'adminDecision' : IDL.Opt(IDL.Text),
+    'buyerId' : UserId,
+    'sellerId' : UserId,
+    'purchaseId' : PurchaseId,
+    'resolvedAt' : IDL.Opt(Timestamp),
+    'reason' : DisputeReason,
+  });
+  const ResolveDisputeInput = IDL.Record({
+    'status' : DisputeStatus,
+    'adminDecision' : IDL.Text,
+    'disputeId' : DisputeId,
+  });
   const WithdrawalRequestId = IDL.Nat;
   const WithdrawalStatus = IDL.Variant({
     'pending' : IDL.Null,
@@ -678,7 +828,6 @@ export const idlFactory = ({ IDL }) => {
     'bankName' : IDL.Text,
     'accountNumber' : IDL.Text,
   });
-  const Timestamp = IDL.Int;
   const PayoutStatus = IDL.Variant({
     'pending' : IDL.Null,
     'completed' : IDL.Null,
@@ -733,6 +882,13 @@ export const idlFactory = ({ IDL }) => {
     'discountPercent' : IDL.Nat,
     'isActive' : IDL.Bool,
     'maxUses' : IDL.Nat,
+  });
+  const CreateDisputeInput = IDL.Record({
+    'buyerMessage' : IDL.Text,
+    'noteId' : NoteId,
+    'description' : IDL.Text,
+    'purchaseId' : PurchaseId,
+    'reason' : DisputeReason,
   });
   const ExternalBlob = IDL.Vec(IDL.Nat8);
   const ExamType = IDL.Variant({
@@ -852,14 +1008,21 @@ export const idlFactory = ({ IDL }) => {
     'examType' : ExamType,
     'courseType' : IDL.Opt(IDL.Text),
   });
+  const NoteApprovalStatus = IDL.Variant({
+    'pending' : IDL.Null,
+    'approved' : IDL.Null,
+    'rejected' : IDL.Null,
+  });
   const NotePublic = IDL.Record({
     'id' : NoteId,
     'title' : IDL.Text,
     'subject' : IDL.Text,
     'collegeName' : IDL.Opt(IDL.Text),
     'createdAt' : Timestamp,
+    'rejectionReason' : IDL.Opt(IDL.Text),
     'description' : IDL.Text,
     'isActive' : IDL.Bool,
+    'approvalStatus' : NoteApprovalStatus,
     'fileId' : ExternalBlob,
     'isFeatured' : IDL.Bool,
     'featureExpiryTimestamp' : IDL.Opt(Timestamp),
@@ -904,7 +1067,6 @@ export const idlFactory = ({ IDL }) => {
     'commissionRate' : IDL.Nat,
     'totalRevenue' : IDL.Nat,
   });
-  const PurchaseId = IDL.Nat;
   const CommissionRecord = IDL.Record({
     'noteId' : NoteId,
     'recordedAt' : Timestamp,
@@ -948,6 +1110,8 @@ export const idlFactory = ({ IDL }) => {
     'periods' : IDL.Vec(EarningsPeriod),
   });
   const NotifType = IDL.Variant({
+    'noteRejected' : IDL.Null,
+    'disputeFiled' : IDL.Null,
     'withdrawalApproved' : IDL.Null,
     'referralBonusApproved' : IDL.Null,
     'withdrawalRejected' : IDL.Null,
@@ -956,8 +1120,10 @@ export const idlFactory = ({ IDL }) => {
     'purchaseConfirmed' : IDL.Null,
     'newCoupon' : IDL.Null,
     'noteRemoved' : IDL.Null,
+    'disputeApproved' : IDL.Null,
     'earningsCredited' : IDL.Null,
     'noteApproved' : IDL.Null,
+    'disputeRejected' : IDL.Null,
   });
   const NotifPublic = IDL.Record({
     'id' : IDL.Nat,
@@ -991,9 +1157,23 @@ export const idlFactory = ({ IDL }) => {
     ),
     'inviteLink' : IDL.Text,
   });
+  const NoteRejection = IDL.Record({
+    'noteId' : NoteId,
+    'rejectedAt' : Timestamp,
+    'reason' : IDL.Text,
+  });
   const PlatformSettings = IDL.Record({
     'maintenanceMode' : IDL.Bool,
     'commissionRate' : IDL.Nat,
+  });
+  const SellerReputationPublic = IDL.Record({
+    'totalRatings' : IDL.Nat,
+    'lastCalculated' : Timestamp,
+    'disputeCount' : IDL.Nat,
+    'successfulDisputeCount' : IDL.Nat,
+    'hasWarning' : IDL.Bool,
+    'sellerId' : UserId,
+    'avgRating' : IDL.Float64,
   });
   const StripeSessionStatus = IDL.Variant({
     'completed' : IDL.Record({
@@ -1100,6 +1280,19 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
         [],
       ),
+    'adminCreateFraudAlert' : IDL.Func(
+        [UserId, IDL.Text, IDL.Nat],
+        [FraudAlertPublic],
+        [],
+      ),
+    'adminListAllDisputes' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
+    'adminListFraudAlerts' : IDL.Func(
+        [IDL.Opt(IDL.Bool)],
+        [IDL.Vec(FraudAlertPublic)],
+        ['query'],
+      ),
+    'adminResolveDispute' : IDL.Func([ResolveDisputeInput], [IDL.Bool], []),
+    'adminResolveFraudAlert' : IDL.Func([FraudAlertId], [IDL.Bool], []),
     'applyReferralCode' : IDL.Func(
         [IDL.Text],
         [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
@@ -1133,6 +1326,11 @@ export const idlFactory = ({ IDL }) => {
     'createCoupon' : IDL.Func(
         [CreateCouponInput],
         [IDL.Variant({ 'ok' : CouponCodePublic, 'err' : IDL.Text })],
+        [],
+      ),
+    'createDispute' : IDL.Func(
+        [CreateDisputeInput, UserId],
+        [DisputePublic],
         [],
       ),
     'createNote' : IDL.Func([CreateNoteInput], [NotePublic], []),
@@ -1180,6 +1378,7 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Vec(CommissionRecord)],
         ['query'],
       ),
+    'getDisputesAgainstMe' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
     'getEarningTransactions' : IDL.Func(
         [],
         [IDL.Vec(WalletTransaction)],
@@ -1189,6 +1388,7 @@ export const idlFactory = ({ IDL }) => {
     'getExamTypeLabels' : IDL.Func([], [IDL.Vec(ExamTypeLabel)], ['query']),
     'getFeaturedNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
     'getFlagReports' : IDL.Func([], [IDL.Vec(FlagReportPublic)], ['query']),
+    'getMyDisputes' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
     'getMyEarningsTrend' : IDL.Func([IDL.Nat], [EarningsTrend], []),
     'getMyNotifications' : IDL.Func([], [IDL.Vec(NotifPublic)], ['query']),
     'getMyPurchases' : IDL.Func([], [IDL.Vec(Purchase)], ['query']),
@@ -1201,6 +1401,11 @@ export const idlFactory = ({ IDL }) => {
         ['query'],
       ),
     'getNoteById' : IDL.Func([NoteId], [IDL.Opt(NotePublic)], ['query']),
+    'getNoteRejection' : IDL.Func(
+        [NoteId],
+        [IDL.Opt(NoteRejection)],
+        ['query'],
+      ),
     'getNotesByCategory' : IDL.Func(
         [ExamType],
         [IDL.Vec(NotePublic)],
@@ -1213,6 +1418,7 @@ export const idlFactory = ({ IDL }) => {
       ),
     'getNotesByCourse' : IDL.Func([IDL.Text], [IDL.Vec(NotePublic)], ['query']),
     'getPayoutSchedule' : IDL.Func([], [IDL.Vec(WithdrawalRequest)], ['query']),
+    'getPendingNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
     'getPendingWithdrawals' : IDL.Func(
         [],
         [IDL.Vec(WithdrawalRequest)],
@@ -1240,6 +1446,11 @@ export const idlFactory = ({ IDL }) => {
         ['query'],
       ),
     'getSellerNotes' : IDL.Func([UserId], [IDL.Vec(NotePublic)], ['query']),
+    'getSellerReputation' : IDL.Func(
+        [UserId],
+        [SellerReputationPublic],
+        ['query'],
+      ),
     'getSellerVerifiedAt' : IDL.Func([UserId], [IDL.Opt(Timestamp)], ['query']),
     'getStripeSessionStatus' : IDL.Func([IDL.Text], [StripeSessionStatus], []),
     'getTransactionHistory' : IDL.Func(
@@ -1261,6 +1472,7 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Vec(UserRecord)],
         ['query'],
       ),
+    'listMyNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
     'listNotes' : IDL.Func([NoteFilter], [IDL.Vec(NotePublic)], ['query']),
     'markAllNotificationsRead' : IDL.Func([], [], []),
     'markNoteFeatured' : IDL.Func([NoteId, IDL.Bool], [], []),
@@ -1278,6 +1490,7 @@ export const idlFactory = ({ IDL }) => {
     'purchaseNote' : IDL.Func([NoteId], [PurchaseResult], []),
     'purchaseWithCoupon' : IDL.Func([NoteId, IDL.Text], [PurchaseResult], []),
     'reinstateUser' : IDL.Func([UserId], [], []),
+    'rejectNote' : IDL.Func([NoteId, IDL.Text], [], []),
     'rejectWithdrawal' : IDL.Func(
         [WithdrawalRequestId, IDL.Text],
         [IDL.Variant({ 'ok' : WithdrawalRequest, 'err' : IDL.Text })],
@@ -1292,6 +1505,13 @@ export const idlFactory = ({ IDL }) => {
       ),
     'resolveFlag' : IDL.Func([FlagReportId, IDL.Bool], [], []),
     'resolveFlagReport' : IDL.Func([FlagReportId, IDL.Bool], [], []),
+    'respondToDispute' : IDL.Func([DisputeId, IDL.Text], [IDL.Bool], []),
+    'resubmitNote' : IDL.Func(
+        [NoteId],
+        [IDL.Variant({ 'ok' : NotePublic, 'err' : IDL.Text })],
+        [],
+      ),
+    'sellerHasReputationWarning' : IDL.Func([UserId], [IDL.Bool], ['query']),
     'sendBroadcastNotification' : IDL.Func([IDL.Text, IDL.Text], [], []),
     'setStripeConfiguration' : IDL.Func([StripeConfiguration], [], []),
     'submitFlagReport' : IDL.Func([FlagNoteInput], [FlagReportPublic], []),

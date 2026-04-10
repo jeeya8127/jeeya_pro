@@ -89,11 +89,6 @@ export class ExternalBlob {
         return this;
     }
 }
-export interface FlagNoteInput {
-    noteId: NoteId;
-    reason: string;
-}
-export type Timestamp = bigint;
 export interface TransformationOutput {
     status: bigint;
     body: Uint8Array;
@@ -121,15 +116,6 @@ export type PurchaseResult = {
     __kind__: "alreadyPurchased";
     alreadyPurchased: null;
 };
-export type FlagReportId = bigint;
-export interface WalletTransaction {
-    id: TransactionId;
-    userId: UserId;
-    description: string;
-    timestamp: Timestamp;
-    txType: TxType;
-    amount: bigint;
-}
 export interface ReferralStats {
     totalBonusEarned: bigint;
     referralCode: string;
@@ -150,21 +136,24 @@ export interface NoteFilter {
     examType?: ExamType;
     courseType?: string;
 }
-export interface UserRecord {
-    purchasesCount: bigint;
-    userId: UserId;
-    notesCount: bigint;
-    joinedAt: Timestamp;
-    role: string;
-    isSuspended: boolean;
-}
-export interface _ImmutableObjectStorageRefillResult {
-    success?: boolean;
-    topped_up_amount?: bigint;
-}
 export interface PlatformSettings {
     maintenanceMode: boolean;
     commissionRate: bigint;
+}
+export interface DisputePublic {
+    id: DisputeId;
+    status: DisputeStatus;
+    buyerMessage: string;
+    noteId: NoteId;
+    createdAt: Timestamp;
+    sellerResponse?: string;
+    description: string;
+    adminDecision?: string;
+    buyerId: UserId;
+    sellerId: UserId;
+    purchaseId: PurchaseId;
+    resolvedAt?: Timestamp;
+    reason: DisputeReason;
 }
 export interface UpdateNoteInput {
     id: NoteId;
@@ -179,25 +168,11 @@ export interface UpdateNoteInput {
     courseType?: string;
 }
 export type TransactionId = bigint;
-export interface CreateNoteInput {
-    title: string;
-    subject: string;
-    collegeName?: string;
-    description: string;
-    fileId: ExternalBlob;
-    price: bigint;
-    examType: ExamType;
-    courseType?: string;
-}
 export interface BankAccountDetails {
     ifscCode: string;
     accountHolderName: string;
     bankName: string;
     accountNumber: string;
-}
-export interface TransformationInput {
-    context: Uint8Array;
-    response: http_request_result;
 }
 export interface WalletPublic {
     balance: bigint;
@@ -220,59 +195,19 @@ export interface StripeConfiguration {
     allowedCountries: Array<string>;
     secretKey: string;
 }
-export type RatingId = bigint;
-export interface Purchase {
-    id: PurchaseId;
-    couponCode?: string;
-    originalPrice: bigint;
-    noteId: NoteId;
-    purchasedAt: Timestamp;
-    buyerId: UserId;
-    stripePaymentId: string;
-    paidAmount: bigint;
-}
 export interface ListUsersInput {
     offset: bigint;
     limit: bigint;
 }
-export interface NotePublic {
-    id: NoteId;
-    title: string;
-    subject: string;
-    collegeName?: string;
-    createdAt: Timestamp;
+export interface CreateDisputeInput {
+    buyerMessage: string;
+    noteId: NoteId;
     description: string;
-    isActive: boolean;
-    fileId: ExternalBlob;
-    isFeatured: boolean;
-    featureExpiryTimestamp?: Timestamp;
-    salesCount: bigint;
-    sellerId: UserId;
-    price: bigint;
-    examType: ExamType;
-    courseType?: string;
-    flagged: boolean;
+    purchaseId: PurchaseId;
+    reason: DisputeReason;
 }
-export type NoteId = bigint;
-export type CouponId = bigint;
-export interface CouponCodePublic {
-    id: CouponId;
-    expiryTimestamp?: Timestamp;
-    code: string;
-    createdAt: Timestamp;
-    createdBy: UserId;
-    usedCount: bigint;
-    discountPercent: bigint;
-    isActive: boolean;
-    maxUses: bigint;
-}
-export type WithdrawalRequestId = bigint;
 export interface _ImmutableObjectStorageRefillInformation {
     proposed_top_up_amount?: bigint;
-}
-export interface _ImmutableObjectStorageCreateCertificateResult {
-    method: string;
-    blob_hash: string;
 }
 export interface EarningsPeriod {
     weekEnd: bigint;
@@ -280,19 +215,15 @@ export interface EarningsPeriod {
     amount: bigint;
     weekStart: bigint;
 }
+export interface _ImmutableObjectStorageCreateCertificateResult {
+    method: string;
+    blob_hash: string;
+}
 export interface CouponValidationResult {
     finalPrice: bigint;
     valid: boolean;
     discountPercent: bigint;
     message: string;
-}
-export interface RatingPublic {
-    id: RatingId;
-    review: string;
-    noteId: NoteId;
-    createdAt: Timestamp;
-    raterId: UserId;
-    score: bigint;
 }
 export interface http_header {
     value: string;
@@ -303,32 +234,7 @@ export interface http_request_result {
     body: Uint8Array;
     headers: Array<http_header>;
 }
-export interface EarningsTrend {
-    totalEarned: bigint;
-    periods: Array<EarningsPeriod>;
-}
 export type UserId = Principal;
-export interface CreateRatingInput {
-    review: string;
-    noteId: NoteId;
-    score: bigint;
-}
-export interface ShoppingItem {
-    productName: string;
-    currency: string;
-    quantity: bigint;
-    priceInCents: bigint;
-    productDescription: string;
-}
-export interface NotifPublic {
-    id: bigint;
-    title: string;
-    notifType: NotifType;
-    userId: UserId;
-    createdAt: Timestamp;
-    isRead: boolean;
-    message: string;
-}
 export interface CommissionRecord {
     noteId: NoteId;
     recordedAt: Timestamp;
@@ -339,17 +245,12 @@ export interface CommissionRecord {
     purchaseId: PurchaseId;
     saleAmount: bigint;
 }
-export interface ExamTypeLabel {
-    displayName: string;
-    category: string;
-    examType: ExamType;
-}
-export type PurchaseId = bigint;
-export interface CreateCouponInput {
-    expiryTimestamp?: Timestamp;
-    code: string;
-    discountPercent: bigint;
-    maxUses: bigint;
+export interface ShoppingItem {
+    productName: string;
+    currency: string;
+    quantity: bigint;
+    priceInCents: bigint;
+    productDescription: string;
 }
 export interface AdminStats {
     activeUsers: bigint;
@@ -360,6 +261,17 @@ export interface AdminStats {
     totalUsers: bigint;
     commissionRate: bigint;
     totalRevenue: bigint;
+}
+export interface ExamTypeLabel {
+    displayName: string;
+    category: string;
+    examType: ExamType;
+}
+export interface CreateCouponInput {
+    expiryTimestamp?: Timestamp;
+    code: string;
+    discountPercent: bigint;
+    maxUses: bigint;
 }
 export interface WithdrawalRequest {
     id: WithdrawalRequestId;
@@ -383,6 +295,154 @@ export interface FlagReportPublic {
     createdAt: Timestamp;
     reporterId: UserId;
     reason: string;
+}
+export interface FlagNoteInput {
+    noteId: NoteId;
+    reason: string;
+}
+export type Timestamp = bigint;
+export interface ResolveDisputeInput {
+    status: DisputeStatus;
+    adminDecision: string;
+    disputeId: DisputeId;
+}
+export type FlagReportId = bigint;
+export interface SellerReputationPublic {
+    totalRatings: bigint;
+    lastCalculated: Timestamp;
+    disputeCount: bigint;
+    successfulDisputeCount: bigint;
+    hasWarning: boolean;
+    sellerId: UserId;
+    avgRating: number;
+}
+export interface WalletTransaction {
+    id: TransactionId;
+    userId: UserId;
+    description: string;
+    timestamp: Timestamp;
+    txType: TxType;
+    amount: bigint;
+}
+export interface UserRecord {
+    purchasesCount: bigint;
+    userId: UserId;
+    notesCount: bigint;
+    joinedAt: Timestamp;
+    role: string;
+    isSuspended: boolean;
+}
+export interface _ImmutableObjectStorageRefillResult {
+    success?: boolean;
+    topped_up_amount?: bigint;
+}
+export interface CreateNoteInput {
+    title: string;
+    subject: string;
+    collegeName?: string;
+    description: string;
+    fileId: ExternalBlob;
+    price: bigint;
+    examType: ExamType;
+    courseType?: string;
+}
+export type FraudAlertId = bigint;
+export interface TransformationInput {
+    context: Uint8Array;
+    response: http_request_result;
+}
+export type RatingId = bigint;
+export interface Purchase {
+    id: PurchaseId;
+    couponCode?: string;
+    originalPrice: bigint;
+    noteId: NoteId;
+    purchasedAt: Timestamp;
+    buyerId: UserId;
+    stripePaymentId: string;
+    paidAmount: bigint;
+}
+export type CouponId = bigint;
+export interface NotePublic {
+    id: NoteId;
+    title: string;
+    subject: string;
+    collegeName?: string;
+    createdAt: Timestamp;
+    rejectionReason?: string;
+    description: string;
+    isActive: boolean;
+    approvalStatus: NoteApprovalStatus;
+    fileId: ExternalBlob;
+    isFeatured: boolean;
+    featureExpiryTimestamp?: Timestamp;
+    salesCount: bigint;
+    sellerId: UserId;
+    price: bigint;
+    examType: ExamType;
+    courseType?: string;
+    flagged: boolean;
+}
+export type NoteId = bigint;
+export interface CouponCodePublic {
+    id: CouponId;
+    expiryTimestamp?: Timestamp;
+    code: string;
+    createdAt: Timestamp;
+    createdBy: UserId;
+    usedCount: bigint;
+    discountPercent: bigint;
+    isActive: boolean;
+    maxUses: bigint;
+}
+export type WithdrawalRequestId = bigint;
+export type DisputeId = bigint;
+export interface NoteRejection {
+    noteId: NoteId;
+    rejectedAt: Timestamp;
+    reason: string;
+}
+export interface RatingPublic {
+    id: RatingId;
+    review: string;
+    noteId: NoteId;
+    createdAt: Timestamp;
+    raterId: UserId;
+    score: bigint;
+}
+export interface FraudAlertPublic {
+    id: FraudAlertId;
+    resolved: boolean;
+    createdAt: Timestamp;
+    disputeCount: bigint;
+    sellerId: UserId;
+    reason: string;
+}
+export interface EarningsTrend {
+    totalEarned: bigint;
+    periods: Array<EarningsPeriod>;
+}
+export interface CreateRatingInput {
+    review: string;
+    noteId: NoteId;
+    score: bigint;
+}
+export interface NotifPublic {
+    id: bigint;
+    title: string;
+    notifType: NotifType;
+    userId: UserId;
+    createdAt: Timestamp;
+    isRead: boolean;
+    message: string;
+}
+export type PurchaseId = bigint;
+export enum DisputeReason {
+    plagiarized = "plagiarized",
+    other = "other",
+    notAsDescribed = "notAsDescribed",
+    technicalIssues = "technicalIssues",
+    poorQuality = "poorQuality"
 }
 export enum ExamType {
     BA = "BA",
@@ -491,7 +551,14 @@ export enum ExamType {
     Animation = "Animation",
     HotelManagement = "HotelManagement"
 }
+export enum NoteApprovalStatus {
+    pending = "pending",
+    approved = "approved",
+    rejected = "rejected"
+}
 export enum NotifType {
+    noteRejected = "noteRejected",
+    disputeFiled = "disputeFiled",
     withdrawalApproved = "withdrawalApproved",
     referralBonusApproved = "referralBonusApproved",
     withdrawalRejected = "withdrawalRejected",
@@ -500,8 +567,10 @@ export enum NotifType {
     purchaseConfirmed = "purchaseConfirmed",
     newCoupon = "newCoupon",
     noteRemoved = "noteRemoved",
+    disputeApproved = "disputeApproved",
     earningsCredited = "earningsCredited",
-    noteApproved = "noteApproved"
+    noteApproved = "noteApproved",
+    disputeRejected = "disputeRejected"
 }
 export enum PayoutStatus {
     pending = "pending",
@@ -522,11 +591,6 @@ export enum UserRole {
     user = "user",
     guest = "guest"
 }
-export enum WithdrawalStatus {
-    pending = "pending",
-    approved = "approved",
-    rejected = "rejected"
-}
 export interface backendInterface {
     _immutableObjectStorageBlobsAreLive(hashes: Array<Uint8Array>): Promise<Array<boolean>>;
     _immutableObjectStorageBlobsToDelete(): Promise<Array<Uint8Array>>;
@@ -542,6 +606,11 @@ export interface backendInterface {
         __kind__: "err";
         err: string;
     }>;
+    adminCreateFraudAlert(sellerId: UserId, reason: string, disputeCount: bigint): Promise<FraudAlertPublic>;
+    adminListAllDisputes(): Promise<Array<DisputePublic>>;
+    adminListFraudAlerts(resolvedOnly: boolean | null): Promise<Array<FraudAlertPublic>>;
+    adminResolveDispute(input: ResolveDisputeInput): Promise<boolean>;
+    adminResolveFraudAlert(alertId: FraudAlertId): Promise<boolean>;
     applyReferralCode(referrerCode: string): Promise<{
         __kind__: "ok";
         ok: null;
@@ -583,6 +652,7 @@ export interface backendInterface {
         __kind__: "err";
         err: string;
     }>;
+    createDispute(input: CreateDisputeInput, sellerId: UserId): Promise<DisputePublic>;
     createNote(input: CreateNoteInput): Promise<NotePublic>;
     createNoteCheckoutSession(noteId: NoteId, successUrl: string, cancelUrl: string): Promise<string>;
     createNotesBulk(inputs: Array<CreateNoteInput>): Promise<{
@@ -626,11 +696,13 @@ export interface backendInterface {
     getCallerUserRole(): Promise<UserRole>;
     getColleges(): Promise<Array<string>>;
     getCommissionRecords(): Promise<Array<CommissionRecord>>;
+    getDisputesAgainstMe(): Promise<Array<DisputePublic>>;
     getEarningTransactions(): Promise<Array<WalletTransaction>>;
     getEarnings(): Promise<bigint>;
     getExamTypeLabels(): Promise<Array<ExamTypeLabel>>;
     getFeaturedNotes(): Promise<Array<NotePublic>>;
     getFlagReports(): Promise<Array<FlagReportPublic>>;
+    getMyDisputes(): Promise<Array<DisputePublic>>;
     getMyEarningsTrend(numWeeks: bigint): Promise<EarningsTrend>;
     getMyNotifications(): Promise<Array<NotifPublic>>;
     getMyPurchases(): Promise<Array<Purchase>>;
@@ -639,10 +711,12 @@ export interface backendInterface {
     getMyWallet(): Promise<WalletPublic>;
     getMyWithdrawalRequests(): Promise<Array<WithdrawalRequest>>;
     getNoteById(noteId: NoteId): Promise<NotePublic | null>;
+    getNoteRejection(noteId: NoteId): Promise<NoteRejection | null>;
     getNotesByCategory(examType: ExamType): Promise<Array<NotePublic>>;
     getNotesByCollege(collegeName: string): Promise<Array<NotePublic>>;
     getNotesByCourse(courseType: string): Promise<Array<NotePublic>>;
     getPayoutSchedule(): Promise<Array<WithdrawalRequest>>;
+    getPendingNotes(): Promise<Array<NotePublic>>;
     getPendingWithdrawals(): Promise<Array<WithdrawalRequest>>;
     getPlatformEarningsTrend(numWeeks: bigint): Promise<EarningsTrend>;
     getPlatformSettings(): Promise<PlatformSettings>;
@@ -654,6 +728,7 @@ export interface backendInterface {
     }>>;
     getRatingsForNote(noteId: NoteId): Promise<Array<RatingPublic>>;
     getSellerNotes(sellerId: UserId): Promise<Array<NotePublic>>;
+    getSellerReputation(sellerId: UserId): Promise<SellerReputationPublic>;
     getSellerVerifiedAt(userId: UserId): Promise<Timestamp | null>;
     getStripeSessionStatus(sessionId: string): Promise<StripeSessionStatus>;
     getTransactionHistory(): Promise<Array<WalletTransaction>>;
@@ -663,6 +738,7 @@ export interface backendInterface {
     isStripeConfigured(): Promise<boolean>;
     listAllCoupons(): Promise<Array<CouponCodePublic>>;
     listAllUsers(input: ListUsersInput): Promise<Array<UserRecord>>;
+    listMyNotes(): Promise<Array<NotePublic>>;
     listNotes(filter: NoteFilter): Promise<Array<NotePublic>>;
     markAllNotificationsRead(): Promise<void>;
     markNoteFeatured(noteId: NoteId, isFeatured: boolean): Promise<void>;
@@ -684,6 +760,7 @@ export interface backendInterface {
     purchaseNote(noteId: NoteId): Promise<PurchaseResult>;
     purchaseWithCoupon(noteId: NoteId, couponCode: string): Promise<PurchaseResult>;
     reinstateUser(targetUserId: UserId): Promise<void>;
+    rejectNote(noteId: NoteId, reason: string): Promise<void>;
     rejectWithdrawal(requestId: WithdrawalRequestId, reason: string): Promise<{
         __kind__: "ok";
         ok: WithdrawalRequest;
@@ -702,6 +779,15 @@ export interface backendInterface {
     }>;
     resolveFlag(flagId: FlagReportId, approve: boolean): Promise<void>;
     resolveFlagReport(flagId: FlagReportId, approve: boolean): Promise<void>;
+    respondToDispute(disputeId: DisputeId, response: string): Promise<boolean>;
+    resubmitNote(noteId: NoteId): Promise<{
+        __kind__: "ok";
+        ok: NotePublic;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    sellerHasReputationWarning(sellerId: UserId): Promise<boolean>;
     sendBroadcastNotification(title: string, message: string): Promise<void>;
     setStripeConfiguration(config: StripeConfiguration): Promise<void>;
     submitFlagReport(input: FlagNoteInput): Promise<FlagReportPublic>;
@@ -713,7 +799,7 @@ export interface backendInterface {
     validateCoupon(code: string, noteId: NoteId): Promise<CouponValidationResult>;
     verifySeller(userId: UserId): Promise<void>;
 }
-import type { BankAccountDetails as _BankAccountDetails, CouponCodePublic as _CouponCodePublic, CouponId as _CouponId, CreateCouponInput as _CreateCouponInput, CreateNoteInput as _CreateNoteInput, ExamType as _ExamType, ExamTypeLabel as _ExamTypeLabel, ExternalBlob as _ExternalBlob, NoteFilter as _NoteFilter, NoteId as _NoteId, NotePublic as _NotePublic, NotifPublic as _NotifPublic, NotifType as _NotifType, PayoutStatus as _PayoutStatus, Purchase as _Purchase, PurchaseId as _PurchaseId, PurchaseResult as _PurchaseResult, StripeSessionStatus as _StripeSessionStatus, Timestamp as _Timestamp, TransactionId as _TransactionId, TxType as _TxType, UpdateNoteInput as _UpdateNoteInput, UserId as _UserId, UserRole as _UserRole, WalletPublic as _WalletPublic, WalletTransaction as _WalletTransaction, WithdrawalRequest as _WithdrawalRequest, WithdrawalRequestId as _WithdrawalRequestId, WithdrawalStatus as _WithdrawalStatus, _ImmutableObjectStorageRefillInformation as __ImmutableObjectStorageRefillInformation, _ImmutableObjectStorageRefillResult as __ImmutableObjectStorageRefillResult } from "./declarations/backend.did.d.ts";
+import type { BankAccountDetails as _BankAccountDetails, CouponCodePublic as _CouponCodePublic, CouponId as _CouponId, CreateCouponInput as _CreateCouponInput, CreateDisputeInput as _CreateDisputeInput, CreateNoteInput as _CreateNoteInput, DisputeId as _DisputeId, DisputePublic as _DisputePublic, DisputeReason as _DisputeReason, DisputeStatus as _DisputeStatus, ExamType as _ExamType, ExamTypeLabel as _ExamTypeLabel, ExternalBlob as _ExternalBlob, NoteApprovalStatus as _NoteApprovalStatus, NoteFilter as _NoteFilter, NoteId as _NoteId, NotePublic as _NotePublic, NoteRejection as _NoteRejection, NotifPublic as _NotifPublic, NotifType as _NotifType, PayoutStatus as _PayoutStatus, Purchase as _Purchase, PurchaseId as _PurchaseId, PurchaseResult as _PurchaseResult, ResolveDisputeInput as _ResolveDisputeInput, StripeSessionStatus as _StripeSessionStatus, Timestamp as _Timestamp, TransactionId as _TransactionId, TxType as _TxType, UpdateNoteInput as _UpdateNoteInput, UserId as _UserId, UserRole as _UserRole, WalletPublic as _WalletPublic, WalletTransaction as _WalletTransaction, WithdrawalRequest as _WithdrawalRequest, WithdrawalRequestId as _WithdrawalRequestId, WithdrawalStatus as _WithdrawalStatus, _ImmutableObjectStorageRefillInformation as __ImmutableObjectStorageRefillInformation, _ImmutableObjectStorageRefillResult as __ImmutableObjectStorageRefillResult } from "./declarations/backend.did.d.ts";
 export class Backend implements backendInterface {
     constructor(private actor: ActorSubclass<_SERVICE>, private _uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, private _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, private processError?: (error: unknown) => never){}
     async _immutableObjectStorageBlobsAreLive(arg0: Array<Uint8Array>): Promise<Array<boolean>> {
@@ -834,6 +920,76 @@ export class Backend implements backendInterface {
             return from_candid_variant_n8(this._uploadFile, this._downloadFile, result);
         }
     }
+    async adminCreateFraudAlert(arg0: UserId, arg1: string, arg2: bigint): Promise<FraudAlertPublic> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.adminCreateFraudAlert(arg0, arg1, arg2);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.adminCreateFraudAlert(arg0, arg1, arg2);
+            return result;
+        }
+    }
+    async adminListAllDisputes(): Promise<Array<DisputePublic>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.adminListAllDisputes();
+                return from_candid_vec_n9(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.adminListAllDisputes();
+            return from_candid_vec_n9(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async adminListFraudAlerts(arg0: boolean | null): Promise<Array<FraudAlertPublic>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.adminListFraudAlerts(to_candid_opt_n18(this._uploadFile, this._downloadFile, arg0));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.adminListFraudAlerts(to_candid_opt_n18(this._uploadFile, this._downloadFile, arg0));
+            return result;
+        }
+    }
+    async adminResolveDispute(arg0: ResolveDisputeInput): Promise<boolean> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.adminResolveDispute(to_candid_ResolveDisputeInput_n19(this._uploadFile, this._downloadFile, arg0));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.adminResolveDispute(to_candid_ResolveDisputeInput_n19(this._uploadFile, this._downloadFile, arg0));
+            return result;
+        }
+    }
+    async adminResolveFraudAlert(arg0: FraudAlertId): Promise<boolean> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.adminResolveFraudAlert(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.adminResolveFraudAlert(arg0);
+            return result;
+        }
+    }
     async applyReferralCode(arg0: string): Promise<{
         __kind__: "ok";
         ok: null;
@@ -892,14 +1048,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.approveWithdrawal(arg0);
-                return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.approveWithdrawal(arg0);
-            return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
         }
     }
     async askAITutor(arg0: string): Promise<{
@@ -912,27 +1068,27 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.askAITutor(arg0);
-                return from_candid_variant_n19(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n30(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.askAITutor(arg0);
-            return from_candid_variant_n19(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n30(this._uploadFile, this._downloadFile, result);
         }
     }
     async assignCallerUserRole(arg0: Principal, arg1: UserRole): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n20(this._uploadFile, this._downloadFile, arg1));
+                const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n31(this._uploadFile, this._downloadFile, arg1));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n20(this._uploadFile, this._downloadFile, arg1));
+            const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n31(this._uploadFile, this._downloadFile, arg1));
             return result;
         }
     }
@@ -974,14 +1130,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.confirmWalletTopUp(arg0);
-                return from_candid_variant_n22(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n33(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.confirmWalletTopUp(arg0);
-            return from_candid_variant_n22(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n33(this._uploadFile, this._downloadFile, result);
         }
     }
     async createCheckoutSession(arg0: Array<ShoppingItem>, arg1: string, arg2: string): Promise<string> {
@@ -1007,29 +1163,43 @@ export class Backend implements backendInterface {
     }> {
         if (this.processError) {
             try {
-                const result = await this.actor.createCoupon(to_candid_CreateCouponInput_n23(this._uploadFile, this._downloadFile, arg0));
-                return from_candid_variant_n25(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.createCoupon(to_candid_CreateCouponInput_n34(this._uploadFile, this._downloadFile, arg0));
+                return from_candid_variant_n36(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.createCoupon(to_candid_CreateCouponInput_n23(this._uploadFile, this._downloadFile, arg0));
-            return from_candid_variant_n25(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.createCoupon(to_candid_CreateCouponInput_n34(this._uploadFile, this._downloadFile, arg0));
+            return from_candid_variant_n36(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async createDispute(arg0: CreateDisputeInput, arg1: UserId): Promise<DisputePublic> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.createDispute(to_candid_CreateDisputeInput_n39(this._uploadFile, this._downloadFile, arg0), arg1);
+                return from_candid_DisputePublic_n10(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.createDispute(to_candid_CreateDisputeInput_n39(this._uploadFile, this._downloadFile, arg0), arg1);
+            return from_candid_DisputePublic_n10(this._uploadFile, this._downloadFile, result);
         }
     }
     async createNote(arg0: CreateNoteInput): Promise<NotePublic> {
         if (this.processError) {
             try {
-                const result = await this.actor.createNote(await to_candid_CreateNoteInput_n28(this._uploadFile, this._downloadFile, arg0));
-                return from_candid_NotePublic_n33(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.createNote(await to_candid_CreateNoteInput_n43(this._uploadFile, this._downloadFile, arg0));
+                return from_candid_NotePublic_n48(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.createNote(await to_candid_CreateNoteInput_n28(this._uploadFile, this._downloadFile, arg0));
-            return from_candid_NotePublic_n33(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.createNote(await to_candid_CreateNoteInput_n43(this._uploadFile, this._downloadFile, arg0));
+            return from_candid_NotePublic_n48(this._uploadFile, this._downloadFile, result);
         }
     }
     async createNoteCheckoutSession(arg0: NoteId, arg1: string, arg2: string): Promise<string> {
@@ -1055,15 +1225,15 @@ export class Backend implements backendInterface {
     }> {
         if (this.processError) {
             try {
-                const result = await this.actor.createNotesBulk(await to_candid_vec_n38(this._uploadFile, this._downloadFile, arg0));
-                return from_candid_variant_n39(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.createNotesBulk(await to_candid_vec_n54(this._uploadFile, this._downloadFile, arg0));
+                return from_candid_variant_n55(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.createNotesBulk(await to_candid_vec_n38(this._uploadFile, this._downloadFile, arg0));
-            return from_candid_variant_n39(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.createNotesBulk(await to_candid_vec_n54(this._uploadFile, this._downloadFile, arg0));
+            return from_candid_variant_n55(this._uploadFile, this._downloadFile, result);
         }
     }
     async createRating(arg0: CreateRatingInput): Promise<RatingPublic> {
@@ -1093,14 +1263,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.createWalletTopUpSession(arg0);
-                return from_candid_variant_n41(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n57(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.createWalletTopUpSession(arg0);
-            return from_candid_variant_n41(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n57(this._uploadFile, this._downloadFile, result);
         }
     }
     async deactivateCoupon(arg0: CouponId): Promise<{
@@ -1161,14 +1331,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.featureMyNote(arg0);
-                return from_candid_variant_n42(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n58(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.featureMyNote(arg0);
-            return from_candid_variant_n42(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n58(this._uploadFile, this._downloadFile, result);
         }
     }
     async flagNote(arg0: FlagNoteInput): Promise<FlagReportPublic> {
@@ -1203,14 +1373,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getAllWithdrawals();
-                return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getAllWithdrawals();
-            return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
         }
     }
     async getAverageRating(arg0: NoteId): Promise<bigint | null> {
@@ -1231,14 +1401,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getCallerUserRole();
-                return from_candid_UserRole_n44(this._uploadFile, this._downloadFile, result);
+                return from_candid_UserRole_n60(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getCallerUserRole();
-            return from_candid_UserRole_n44(this._uploadFile, this._downloadFile, result);
+            return from_candid_UserRole_n60(this._uploadFile, this._downloadFile, result);
         }
     }
     async getColleges(): Promise<Array<string>> {
@@ -1269,18 +1439,32 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async getDisputesAgainstMe(): Promise<Array<DisputePublic>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getDisputesAgainstMe();
+                return from_candid_vec_n9(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getDisputesAgainstMe();
+            return from_candid_vec_n9(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async getEarningTransactions(): Promise<Array<WalletTransaction>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getEarningTransactions();
-                return from_candid_vec_n46(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n62(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getEarningTransactions();
-            return from_candid_vec_n46(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n62(this._uploadFile, this._downloadFile, result);
         }
     }
     async getEarnings(): Promise<bigint> {
@@ -1301,28 +1485,28 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getExamTypeLabels();
-                return from_candid_vec_n51(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n67(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getExamTypeLabels();
-            return from_candid_vec_n51(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n67(this._uploadFile, this._downloadFile, result);
         }
     }
     async getFeaturedNotes(): Promise<Array<NotePublic>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getFeaturedNotes();
-                return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getFeaturedNotes();
-            return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
         }
     }
     async getFlagReports(): Promise<Array<FlagReportPublic>> {
@@ -1337,6 +1521,20 @@ export class Backend implements backendInterface {
         } else {
             const result = await this.actor.getFlagReports();
             return result;
+        }
+    }
+    async getMyDisputes(): Promise<Array<DisputePublic>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getMyDisputes();
+                return from_candid_vec_n9(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getMyDisputes();
+            return from_candid_vec_n9(this._uploadFile, this._downloadFile, result);
         }
     }
     async getMyEarningsTrend(arg0: bigint): Promise<EarningsTrend> {
@@ -1357,28 +1555,28 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getMyNotifications();
-                return from_candid_vec_n54(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n70(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getMyNotifications();
-            return from_candid_vec_n54(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n70(this._uploadFile, this._downloadFile, result);
         }
     }
     async getMyPurchases(): Promise<Array<Purchase>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getMyPurchases();
-                return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n75(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getMyPurchases();
-            return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n75(this._uploadFile, this._downloadFile, result);
         }
     }
     async getMyReferralStats(): Promise<ReferralStats> {
@@ -1427,98 +1625,126 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getMyWithdrawalRequests();
-                return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getMyWithdrawalRequests();
-            return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
         }
     }
     async getNoteById(arg0: NoteId): Promise<NotePublic | null> {
         if (this.processError) {
             try {
                 const result = await this.actor.getNoteById(arg0);
-                return from_candid_opt_n62(this._uploadFile, this._downloadFile, result);
+                return from_candid_opt_n78(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getNoteById(arg0);
-            return from_candid_opt_n62(this._uploadFile, this._downloadFile, result);
+            return from_candid_opt_n78(this._uploadFile, this._downloadFile, result);
         }
     }
-    async getNotesByCategory(arg0: ExamType): Promise<Array<NotePublic>> {
+    async getNoteRejection(arg0: NoteId): Promise<NoteRejection | null> {
         if (this.processError) {
             try {
-                const result = await this.actor.getNotesByCategory(to_candid_ExamType_n31(this._uploadFile, this._downloadFile, arg0));
-                return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.getNoteRejection(arg0);
+                return from_candid_opt_n79(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.getNotesByCategory(to_candid_ExamType_n31(this._uploadFile, this._downloadFile, arg0));
-            return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.getNoteRejection(arg0);
+            return from_candid_opt_n79(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getNotesByCategory(arg0: ExamType): Promise<Array<NotePublic>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getNotesByCategory(to_candid_ExamType_n46(this._uploadFile, this._downloadFile, arg0));
+                return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getNotesByCategory(to_candid_ExamType_n46(this._uploadFile, this._downloadFile, arg0));
+            return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
         }
     }
     async getNotesByCollege(arg0: string): Promise<Array<NotePublic>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getNotesByCollege(arg0);
-                return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getNotesByCollege(arg0);
-            return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
         }
     }
     async getNotesByCourse(arg0: string): Promise<Array<NotePublic>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getNotesByCourse(arg0);
-                return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getNotesByCourse(arg0);
-            return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
         }
     }
     async getPayoutSchedule(): Promise<Array<WithdrawalRequest>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getPayoutSchedule();
-                return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getPayoutSchedule();
-            return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getPendingNotes(): Promise<Array<NotePublic>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getPendingNotes();
+                return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getPendingNotes();
+            return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
         }
     }
     async getPendingWithdrawals(): Promise<Array<WithdrawalRequest>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getPendingWithdrawals();
-                return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getPendingWithdrawals();
-            return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n59(this._uploadFile, this._downloadFile, result);
         }
     }
     async getPlatformEarningsTrend(arg0: bigint): Promise<EarningsTrend> {
@@ -1558,14 +1784,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getPublicActiveCoupons();
-                return from_candid_vec_n63(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n80(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getPublicActiveCoupons();
-            return from_candid_vec_n63(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n80(this._uploadFile, this._downloadFile, result);
         }
     }
     async getRatingsForNote(arg0: NoteId): Promise<Array<RatingPublic>> {
@@ -1586,14 +1812,28 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getSellerNotes(arg0);
-                return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getSellerNotes(arg0);
-            return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getSellerReputation(arg0: UserId): Promise<SellerReputationPublic> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getSellerReputation(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getSellerReputation(arg0);
+            return result;
         }
     }
     async getSellerVerifiedAt(arg0: UserId): Promise<Timestamp | null> {
@@ -1614,42 +1854,42 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getStripeSessionStatus(arg0);
-                return from_candid_StripeSessionStatus_n66(this._uploadFile, this._downloadFile, result);
+                return from_candid_StripeSessionStatus_n83(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getStripeSessionStatus(arg0);
-            return from_candid_StripeSessionStatus_n66(this._uploadFile, this._downloadFile, result);
+            return from_candid_StripeSessionStatus_n83(this._uploadFile, this._downloadFile, result);
         }
     }
     async getTransactionHistory(): Promise<Array<WalletTransaction>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getTransactionHistory();
-                return from_candid_vec_n46(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n62(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getTransactionHistory();
-            return from_candid_vec_n46(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n62(this._uploadFile, this._downloadFile, result);
         }
     }
     async getUserByReferralCode(arg0: string): Promise<UserId | null> {
         if (this.processError) {
             try {
                 const result = await this.actor.getUserByReferralCode(arg0);
-                return from_candid_opt_n69(this._uploadFile, this._downloadFile, result);
+                return from_candid_opt_n86(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getUserByReferralCode(arg0);
-            return from_candid_opt_n69(this._uploadFile, this._downloadFile, result);
+            return from_candid_opt_n86(this._uploadFile, this._downloadFile, result);
         }
     }
     async isCallerAdmin(): Promise<boolean> {
@@ -1698,14 +1938,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.listAllCoupons();
-                return from_candid_vec_n70(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n87(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.listAllCoupons();
-            return from_candid_vec_n70(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n87(this._uploadFile, this._downloadFile, result);
         }
     }
     async listAllUsers(arg0: ListUsersInput): Promise<Array<UserRecord>> {
@@ -1722,18 +1962,32 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async listNotes(arg0: NoteFilter): Promise<Array<NotePublic>> {
+    async listMyNotes(): Promise<Array<NotePublic>> {
         if (this.processError) {
             try {
-                const result = await this.actor.listNotes(to_candid_NoteFilter_n71(this._uploadFile, this._downloadFile, arg0));
-                return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.listMyNotes();
+                return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.listNotes(to_candid_NoteFilter_n71(this._uploadFile, this._downloadFile, arg0));
-            return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.listMyNotes();
+            return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async listNotes(arg0: NoteFilter): Promise<Array<NotePublic>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.listNotes(to_candid_NoteFilter_n88(this._uploadFile, this._downloadFile, arg0));
+                return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.listNotes(to_candid_NoteFilter_n88(this._uploadFile, this._downloadFile, arg0));
+            return from_candid_vec_n56(this._uploadFile, this._downloadFile, result);
         }
     }
     async markAllNotificationsRead(): Promise<void> {
@@ -1788,14 +2042,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.markPayoutCompleted(arg0);
-                return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.markPayoutCompleted(arg0);
-            return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
         }
     }
     async markPayoutFailed(arg0: WithdrawalRequestId, arg1: string): Promise<{
@@ -1808,42 +2062,42 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.markPayoutFailed(arg0, arg1);
-                return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.markPayoutFailed(arg0, arg1);
-            return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
         }
     }
     async purchaseNote(arg0: NoteId): Promise<PurchaseResult> {
         if (this.processError) {
             try {
                 const result = await this.actor.purchaseNote(arg0);
-                return from_candid_PurchaseResult_n73(this._uploadFile, this._downloadFile, result);
+                return from_candid_PurchaseResult_n90(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.purchaseNote(arg0);
-            return from_candid_PurchaseResult_n73(this._uploadFile, this._downloadFile, result);
+            return from_candid_PurchaseResult_n90(this._uploadFile, this._downloadFile, result);
         }
     }
     async purchaseWithCoupon(arg0: NoteId, arg1: string): Promise<PurchaseResult> {
         if (this.processError) {
             try {
                 const result = await this.actor.purchaseWithCoupon(arg0, arg1);
-                return from_candid_PurchaseResult_n73(this._uploadFile, this._downloadFile, result);
+                return from_candid_PurchaseResult_n90(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.purchaseWithCoupon(arg0, arg1);
-            return from_candid_PurchaseResult_n73(this._uploadFile, this._downloadFile, result);
+            return from_candid_PurchaseResult_n90(this._uploadFile, this._downloadFile, result);
         }
     }
     async reinstateUser(arg0: UserId): Promise<void> {
@@ -1860,6 +2114,20 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async rejectNote(arg0: NoteId, arg1: string): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.rejectNote(arg0, arg1);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.rejectNote(arg0, arg1);
+            return result;
+        }
+    }
     async rejectWithdrawal(arg0: WithdrawalRequestId, arg1: string): Promise<{
         __kind__: "ok";
         ok: WithdrawalRequest;
@@ -1870,14 +2138,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.rejectWithdrawal(arg0, arg1);
-                return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.rejectWithdrawal(arg0, arg1);
-            return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
         }
     }
     async removeNote(arg0: NoteId): Promise<void> {
@@ -1917,15 +2185,15 @@ export class Backend implements backendInterface {
     }> {
         if (this.processError) {
             try {
-                const result = await this.actor.requestWithdrawal(arg0, to_candid_opt_n75(this._uploadFile, this._downloadFile, arg1));
-                return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.requestWithdrawal(arg0, to_candid_opt_n92(this._uploadFile, this._downloadFile, arg1));
+                return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.requestWithdrawal(arg0, to_candid_opt_n75(this._uploadFile, this._downloadFile, arg1));
-            return from_candid_variant_n9(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.requestWithdrawal(arg0, to_candid_opt_n92(this._uploadFile, this._downloadFile, arg1));
+            return from_candid_variant_n23(this._uploadFile, this._downloadFile, result);
         }
     }
     async resolveFlag(arg0: FlagReportId, arg1: boolean): Promise<void> {
@@ -1953,6 +2221,54 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.resolveFlagReport(arg0, arg1);
+            return result;
+        }
+    }
+    async respondToDispute(arg0: DisputeId, arg1: string): Promise<boolean> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.respondToDispute(arg0, arg1);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.respondToDispute(arg0, arg1);
+            return result;
+        }
+    }
+    async resubmitNote(arg0: NoteId): Promise<{
+        __kind__: "ok";
+        ok: NotePublic;
+    } | {
+        __kind__: "err";
+        err: string;
+    }> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.resubmitNote(arg0);
+                return from_candid_variant_n58(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.resubmitNote(arg0);
+            return from_candid_variant_n58(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async sellerHasReputationWarning(arg0: UserId): Promise<boolean> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.sellerHasReputationWarning(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.sellerHasReputationWarning(arg0);
             return result;
         }
     }
@@ -2057,15 +2373,15 @@ export class Backend implements backendInterface {
     async updateNote(arg0: UpdateNoteInput): Promise<NotePublic> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateNote(await to_candid_UpdateNoteInput_n76(this._uploadFile, this._downloadFile, arg0));
-                return from_candid_NotePublic_n33(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.updateNote(await to_candid_UpdateNoteInput_n93(this._uploadFile, this._downloadFile, arg0));
+                return from_candid_NotePublic_n48(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateNote(await to_candid_UpdateNoteInput_n76(this._uploadFile, this._downloadFile, arg0));
-            return from_candid_NotePublic_n33(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.updateNote(await to_candid_UpdateNoteInput_n93(this._uploadFile, this._downloadFile, arg0));
+            return from_candid_NotePublic_n48(this._uploadFile, this._downloadFile, result);
         }
     }
     async validateCoupon(arg0: string, arg1: NoteId): Promise<CouponValidationResult> {
@@ -2097,82 +2413,142 @@ export class Backend implements backendInterface {
         }
     }
 }
-function from_candid_CouponCodePublic_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _CouponCodePublic): CouponCodePublic {
-    return from_candid_record_n27(_uploadFile, _downloadFile, value);
+function from_candid_CouponCodePublic_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _CouponCodePublic): CouponCodePublic {
+    return from_candid_record_n38(_uploadFile, _downloadFile, value);
 }
-function from_candid_ExamTypeLabel_n52(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExamTypeLabel): ExamTypeLabel {
-    return from_candid_record_n53(_uploadFile, _downloadFile, value);
-}
-function from_candid_ExamType_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExamType): ExamType {
-    return from_candid_variant_n37(_uploadFile, _downloadFile, value);
-}
-async function from_candid_ExternalBlob_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExternalBlob): Promise<ExternalBlob> {
-    return await _downloadFile(value);
-}
-async function from_candid_NotePublic_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _NotePublic): Promise<NotePublic> {
-    return await from_candid_record_n34(_uploadFile, _downloadFile, value);
-}
-function from_candid_NotifPublic_n55(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _NotifPublic): NotifPublic {
-    return from_candid_record_n56(_uploadFile, _downloadFile, value);
-}
-function from_candid_NotifType_n57(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _NotifType): NotifType {
-    return from_candid_variant_n58(_uploadFile, _downloadFile, value);
-}
-function from_candid_PayoutStatus_n16(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PayoutStatus): PayoutStatus {
-    return from_candid_variant_n17(_uploadFile, _downloadFile, value);
-}
-function from_candid_PurchaseResult_n73(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PurchaseResult): PurchaseResult {
-    return from_candid_variant_n74(_uploadFile, _downloadFile, value);
-}
-function from_candid_Purchase_n60(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Purchase): Purchase {
-    return from_candid_record_n61(_uploadFile, _downloadFile, value);
-}
-function from_candid_StripeSessionStatus_n66(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _StripeSessionStatus): StripeSessionStatus {
-    return from_candid_variant_n67(_uploadFile, _downloadFile, value);
-}
-function from_candid_TxType_n49(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _TxType): TxType {
-    return from_candid_variant_n50(_uploadFile, _downloadFile, value);
-}
-function from_candid_UserRole_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
-    return from_candid_variant_n45(_uploadFile, _downloadFile, value);
-}
-function from_candid_WalletTransaction_n47(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _WalletTransaction): WalletTransaction {
-    return from_candid_record_n48(_uploadFile, _downloadFile, value);
-}
-function from_candid_WithdrawalRequest_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _WithdrawalRequest): WithdrawalRequest {
+function from_candid_DisputePublic_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _DisputePublic): DisputePublic {
     return from_candid_record_n11(_uploadFile, _downloadFile, value);
 }
-function from_candid_WithdrawalStatus_n12(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _WithdrawalStatus): WithdrawalStatus {
+function from_candid_DisputeReason_n16(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _DisputeReason): DisputeReason {
+    return from_candid_variant_n17(_uploadFile, _downloadFile, value);
+}
+function from_candid_DisputeStatus_n12(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _DisputeStatus): DisputeStatus {
+    return from_candid_variant_n13(_uploadFile, _downloadFile, value);
+}
+function from_candid_ExamTypeLabel_n68(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExamTypeLabel): ExamTypeLabel {
+    return from_candid_record_n69(_uploadFile, _downloadFile, value);
+}
+function from_candid_ExamType_n52(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExamType): ExamType {
+    return from_candid_variant_n53(_uploadFile, _downloadFile, value);
+}
+async function from_candid_ExternalBlob_n51(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ExternalBlob): Promise<ExternalBlob> {
+    return await _downloadFile(value);
+}
+function from_candid_NoteApprovalStatus_n50(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _NoteApprovalStatus): NoteApprovalStatus {
+    return from_candid_variant_n13(_uploadFile, _downloadFile, value);
+}
+async function from_candid_NotePublic_n48(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _NotePublic): Promise<NotePublic> {
+    return await from_candid_record_n49(_uploadFile, _downloadFile, value);
+}
+function from_candid_NotifPublic_n71(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _NotifPublic): NotifPublic {
+    return from_candid_record_n72(_uploadFile, _downloadFile, value);
+}
+function from_candid_NotifType_n73(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _NotifType): NotifType {
+    return from_candid_variant_n74(_uploadFile, _downloadFile, value);
+}
+function from_candid_PayoutStatus_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PayoutStatus): PayoutStatus {
+    return from_candid_variant_n29(_uploadFile, _downloadFile, value);
+}
+function from_candid_PurchaseResult_n90(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PurchaseResult): PurchaseResult {
+    return from_candid_variant_n91(_uploadFile, _downloadFile, value);
+}
+function from_candid_Purchase_n76(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Purchase): Purchase {
+    return from_candid_record_n77(_uploadFile, _downloadFile, value);
+}
+function from_candid_StripeSessionStatus_n83(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _StripeSessionStatus): StripeSessionStatus {
+    return from_candid_variant_n84(_uploadFile, _downloadFile, value);
+}
+function from_candid_TxType_n65(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _TxType): TxType {
+    return from_candid_variant_n66(_uploadFile, _downloadFile, value);
+}
+function from_candid_UserRole_n60(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
+    return from_candid_variant_n61(_uploadFile, _downloadFile, value);
+}
+function from_candid_WalletTransaction_n63(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _WalletTransaction): WalletTransaction {
+    return from_candid_record_n64(_uploadFile, _downloadFile, value);
+}
+function from_candid_WithdrawalRequest_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _WithdrawalRequest): WithdrawalRequest {
+    return from_candid_record_n25(_uploadFile, _downloadFile, value);
+}
+function from_candid_WithdrawalStatus_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _WithdrawalStatus): WithdrawalStatus {
     return from_candid_variant_n13(_uploadFile, _downloadFile, value);
 }
 function from_candid__ImmutableObjectStorageRefillResult_n4(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: __ImmutableObjectStorageRefillResult): _ImmutableObjectStorageRefillResult {
     return from_candid_record_n5(_uploadFile, _downloadFile, value);
 }
-function from_candid_opt_n14(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_BankAccountDetails]): BankAccountDetails | null {
+function from_candid_opt_n14(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [string]): string | null {
     return value.length === 0 ? null : value[0];
 }
 function from_candid_opt_n15(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_Timestamp]): Timestamp | null {
     return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n18(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [string]): string | null {
+function from_candid_opt_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_BankAccountDetails]): BankAccountDetails | null {
     return value.length === 0 ? null : value[0];
 }
 function from_candid_opt_n6(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [boolean]): boolean | null {
     return value.length === 0 ? null : value[0];
 }
-async function from_candid_opt_n62(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_NotePublic]): Promise<NotePublic | null> {
-    return value.length === 0 ? null : await from_candid_NotePublic_n33(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n65(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [bigint]): bigint | null {
-    return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n69(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserId]): UserId | null {
-    return value.length === 0 ? null : value[0];
-}
 function from_candid_opt_n7(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [bigint]): bigint | null {
     return value.length === 0 ? null : value[0];
 }
+async function from_candid_opt_n78(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_NotePublic]): Promise<NotePublic | null> {
+    return value.length === 0 ? null : await from_candid_NotePublic_n48(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n79(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_NoteRejection]): NoteRejection | null {
+    return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n82(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [bigint]): bigint | null {
+    return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n86(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserId]): UserId | null {
+    return value.length === 0 ? null : value[0];
+}
 function from_candid_record_n11(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: _DisputeId;
+    status: _DisputeStatus;
+    buyerMessage: string;
+    noteId: _NoteId;
+    createdAt: _Timestamp;
+    sellerResponse: [] | [string];
+    description: string;
+    adminDecision: [] | [string];
+    buyerId: _UserId;
+    sellerId: _UserId;
+    purchaseId: _PurchaseId;
+    resolvedAt: [] | [_Timestamp];
+    reason: _DisputeReason;
+}): {
+    id: DisputeId;
+    status: DisputeStatus;
+    buyerMessage: string;
+    noteId: NoteId;
+    createdAt: Timestamp;
+    sellerResponse?: string;
+    description: string;
+    adminDecision?: string;
+    buyerId: UserId;
+    sellerId: UserId;
+    purchaseId: PurchaseId;
+    resolvedAt?: Timestamp;
+    reason: DisputeReason;
+} {
+    return {
+        id: value.id,
+        status: from_candid_DisputeStatus_n12(_uploadFile, _downloadFile, value.status),
+        buyerMessage: value.buyerMessage,
+        noteId: value.noteId,
+        createdAt: value.createdAt,
+        sellerResponse: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.sellerResponse)),
+        description: value.description,
+        adminDecision: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.adminDecision)),
+        buyerId: value.buyerId,
+        sellerId: value.sellerId,
+        purchaseId: value.purchaseId,
+        resolvedAt: record_opt_to_undefined(from_candid_opt_n15(_uploadFile, _downloadFile, value.resolvedAt)),
+        reason: from_candid_DisputeReason_n16(_uploadFile, _downloadFile, value.reason)
+    };
+}
+function from_candid_record_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: _WithdrawalRequestId;
     status: _WithdrawalStatus;
     bankAccountDetails: [] | [_BankAccountDetails];
@@ -2203,21 +2579,21 @@ function from_candid_record_n11(_uploadFile: (file: ExternalBlob) => Promise<Uin
 } {
     return {
         id: value.id,
-        status: from_candid_WithdrawalStatus_n12(_uploadFile, _downloadFile, value.status),
-        bankAccountDetails: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.bankAccountDetails)),
+        status: from_candid_WithdrawalStatus_n26(_uploadFile, _downloadFile, value.status),
+        bankAccountDetails: record_opt_to_undefined(from_candid_opt_n27(_uploadFile, _downloadFile, value.bankAccountDetails)),
         payoutScheduledAt: record_opt_to_undefined(from_candid_opt_n15(_uploadFile, _downloadFile, value.payoutScheduledAt)),
-        payoutStatus: from_candid_PayoutStatus_n16(_uploadFile, _downloadFile, value.payoutStatus),
-        payoutFailureReason: record_opt_to_undefined(from_candid_opt_n18(_uploadFile, _downloadFile, value.payoutFailureReason)),
+        payoutStatus: from_candid_PayoutStatus_n28(_uploadFile, _downloadFile, value.payoutStatus),
+        payoutFailureReason: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.payoutFailureReason)),
         payoutCompletedAt: record_opt_to_undefined(from_candid_opt_n15(_uploadFile, _downloadFile, value.payoutCompletedAt)),
         finalPayout: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.finalPayout)),
         userId: value.userId,
         processedAt: record_opt_to_undefined(from_candid_opt_n15(_uploadFile, _downloadFile, value.processedAt)),
-        adminNote: record_opt_to_undefined(from_candid_opt_n18(_uploadFile, _downloadFile, value.adminNote)),
+        adminNote: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.adminNote)),
         amount: value.amount,
         requestedAt: value.requestedAt
     };
 }
-function from_candid_record_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: _CouponId;
     expiryTimestamp: [] | [_Timestamp];
     code: string;
@@ -2250,14 +2626,16 @@ function from_candid_record_n27(_uploadFile: (file: ExternalBlob) => Promise<Uin
         maxUses: value.maxUses
     };
 }
-async function from_candid_record_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+async function from_candid_record_n49(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: _NoteId;
     title: string;
     subject: string;
     collegeName: [] | [string];
     createdAt: _Timestamp;
+    rejectionReason: [] | [string];
     description: string;
     isActive: boolean;
+    approvalStatus: _NoteApprovalStatus;
     fileId: _ExternalBlob;
     isFeatured: boolean;
     featureExpiryTimestamp: [] | [_Timestamp];
@@ -2273,8 +2651,10 @@ async function from_candid_record_n34(_uploadFile: (file: ExternalBlob) => Promi
     subject: string;
     collegeName?: string;
     createdAt: Timestamp;
+    rejectionReason?: string;
     description: string;
     isActive: boolean;
+    approvalStatus: NoteApprovalStatus;
     fileId: ExternalBlob;
     isFeatured: boolean;
     featureExpiryTimestamp?: Timestamp;
@@ -2289,22 +2669,36 @@ async function from_candid_record_n34(_uploadFile: (file: ExternalBlob) => Promi
         id: value.id,
         title: value.title,
         subject: value.subject,
-        collegeName: record_opt_to_undefined(from_candid_opt_n18(_uploadFile, _downloadFile, value.collegeName)),
+        collegeName: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.collegeName)),
         createdAt: value.createdAt,
+        rejectionReason: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.rejectionReason)),
         description: value.description,
         isActive: value.isActive,
-        fileId: await from_candid_ExternalBlob_n35(_uploadFile, _downloadFile, value.fileId),
+        approvalStatus: from_candid_NoteApprovalStatus_n50(_uploadFile, _downloadFile, value.approvalStatus),
+        fileId: await from_candid_ExternalBlob_n51(_uploadFile, _downloadFile, value.fileId),
         isFeatured: value.isFeatured,
         featureExpiryTimestamp: record_opt_to_undefined(from_candid_opt_n15(_uploadFile, _downloadFile, value.featureExpiryTimestamp)),
         salesCount: value.salesCount,
         sellerId: value.sellerId,
         price: value.price,
-        examType: from_candid_ExamType_n36(_uploadFile, _downloadFile, value.examType),
-        courseType: record_opt_to_undefined(from_candid_opt_n18(_uploadFile, _downloadFile, value.courseType)),
+        examType: from_candid_ExamType_n52(_uploadFile, _downloadFile, value.examType),
+        courseType: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.courseType)),
         flagged: value.flagged
     };
 }
-function from_candid_record_n48(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    success: [] | [boolean];
+    topped_up_amount: [] | [bigint];
+}): {
+    success?: boolean;
+    topped_up_amount?: bigint;
+} {
+    return {
+        success: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.success)),
+        topped_up_amount: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.topped_up_amount))
+    };
+}
+function from_candid_record_n64(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: _TransactionId;
     userId: _UserId;
     description: string;
@@ -2324,23 +2718,11 @@ function from_candid_record_n48(_uploadFile: (file: ExternalBlob) => Promise<Uin
         userId: value.userId,
         description: value.description,
         timestamp: value.timestamp,
-        txType: from_candid_TxType_n49(_uploadFile, _downloadFile, value.txType),
+        txType: from_candid_TxType_n65(_uploadFile, _downloadFile, value.txType),
         amount: value.amount
     };
 }
-function from_candid_record_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    success: [] | [boolean];
-    topped_up_amount: [] | [bigint];
-}): {
-    success?: boolean;
-    topped_up_amount?: bigint;
-} {
-    return {
-        success: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.success)),
-        topped_up_amount: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.topped_up_amount))
-    };
-}
-function from_candid_record_n53(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n69(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     displayName: string;
     category: string;
     examType: _ExamType;
@@ -2352,10 +2734,10 @@ function from_candid_record_n53(_uploadFile: (file: ExternalBlob) => Promise<Uin
     return {
         displayName: value.displayName,
         category: value.category,
-        examType: from_candid_ExamType_n36(_uploadFile, _downloadFile, value.examType)
+        examType: from_candid_ExamType_n52(_uploadFile, _downloadFile, value.examType)
     };
 }
-function from_candid_record_n56(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n72(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: bigint;
     title: string;
     notifType: _NotifType;
@@ -2375,14 +2757,14 @@ function from_candid_record_n56(_uploadFile: (file: ExternalBlob) => Promise<Uin
     return {
         id: value.id,
         title: value.title,
-        notifType: from_candid_NotifType_n57(_uploadFile, _downloadFile, value.notifType),
+        notifType: from_candid_NotifType_n73(_uploadFile, _downloadFile, value.notifType),
         userId: value.userId,
         createdAt: value.createdAt,
         isRead: value.isRead,
         message: value.message
     };
 }
-function from_candid_record_n61(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n77(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: _PurchaseId;
     couponCode: [] | [string];
     originalPrice: bigint;
@@ -2403,7 +2785,7 @@ function from_candid_record_n61(_uploadFile: (file: ExternalBlob) => Promise<Uin
 } {
     return {
         id: value.id,
-        couponCode: record_opt_to_undefined(from_candid_opt_n18(_uploadFile, _downloadFile, value.couponCode)),
+        couponCode: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.couponCode)),
         originalPrice: value.originalPrice,
         noteId: value.noteId,
         purchasedAt: value.purchasedAt,
@@ -2412,7 +2794,7 @@ function from_candid_record_n61(_uploadFile: (file: ExternalBlob) => Promise<Uin
         paidAmount: value.paidAmount
     };
 }
-function from_candid_record_n64(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n81(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: bigint;
     expiresAt: [] | [bigint];
     code: string;
@@ -2425,12 +2807,12 @@ function from_candid_record_n64(_uploadFile: (file: ExternalBlob) => Promise<Uin
 } {
     return {
         id: value.id,
-        expiresAt: record_opt_to_undefined(from_candid_opt_n65(_uploadFile, _downloadFile, value.expiresAt)),
+        expiresAt: record_opt_to_undefined(from_candid_opt_n82(_uploadFile, _downloadFile, value.expiresAt)),
         code: value.code,
         discountPercent: value.discountPercent
     };
 }
-function from_candid_record_n68(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n85(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     userPrincipal: [] | [string];
     response: string;
 }): {
@@ -2438,7 +2820,7 @@ function from_candid_record_n68(_uploadFile: (file: ExternalBlob) => Promise<Uin
     response: string;
 } {
     return {
-        userPrincipal: record_opt_to_undefined(from_candid_opt_n18(_uploadFile, _downloadFile, value.userPrincipal)),
+        userPrincipal: record_opt_to_undefined(from_candid_opt_n14(_uploadFile, _downloadFile, value.userPrincipal)),
         response: value.response
     };
 }
@@ -2448,10 +2830,42 @@ function from_candid_variant_n13(_uploadFile: (file: ExternalBlob) => Promise<Ui
     approved: null;
 } | {
     rejected: null;
-}): WithdrawalStatus {
-    return "pending" in value ? WithdrawalStatus.pending : "approved" in value ? WithdrawalStatus.approved : "rejected" in value ? WithdrawalStatus.rejected : value;
+}): NoteApprovalStatus {
+    return "pending" in value ? NoteApprovalStatus.pending : "approved" in value ? NoteApprovalStatus.approved : "rejected" in value ? NoteApprovalStatus.rejected : value;
 }
 function from_candid_variant_n17(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    plagiarized: null;
+} | {
+    other: null;
+} | {
+    notAsDescribed: null;
+} | {
+    technicalIssues: null;
+} | {
+    poorQuality: null;
+}): DisputeReason {
+    return "plagiarized" in value ? DisputeReason.plagiarized : "other" in value ? DisputeReason.other : "notAsDescribed" in value ? DisputeReason.notAsDescribed : "technicalIssues" in value ? DisputeReason.technicalIssues : "poorQuality" in value ? DisputeReason.poorQuality : value;
+}
+function from_candid_variant_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    ok: _WithdrawalRequest;
+} | {
+    err: string;
+}): {
+    __kind__: "ok";
+    ok: WithdrawalRequest;
+} | {
+    __kind__: "err";
+    err: string;
+} {
+    return "ok" in value ? {
+        __kind__: "ok",
+        ok: from_candid_WithdrawalRequest_n24(_uploadFile, _downloadFile, value.ok)
+    } : "err" in value ? {
+        __kind__: "err",
+        err: value.err
+    } : value;
+}
+function from_candid_variant_n29(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     pending: null;
 } | {
     completed: null;
@@ -2462,7 +2876,7 @@ function from_candid_variant_n17(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): PayoutStatus {
     return "pending" in value ? PayoutStatus.pending : "completed" in value ? PayoutStatus.completed : "processing" in value ? PayoutStatus.processing : "failed" in value ? PayoutStatus.failed : value;
 }
-function from_candid_variant_n19(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n30(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: string;
 } | {
     err: string;
@@ -2481,7 +2895,7 @@ function from_candid_variant_n19(_uploadFile: (file: ExternalBlob) => Promise<Ui
         err: value.err
     } : value;
 }
-function from_candid_variant_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: _WalletPublic;
 } | {
     err: string;
@@ -2500,7 +2914,7 @@ function from_candid_variant_n22(_uploadFile: (file: ExternalBlob) => Promise<Ui
         err: value.err
     } : value;
 }
-function from_candid_variant_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: _CouponCodePublic;
 } | {
     err: string;
@@ -2513,13 +2927,13 @@ function from_candid_variant_n25(_uploadFile: (file: ExternalBlob) => Promise<Ui
 } {
     return "ok" in value ? {
         __kind__: "ok",
-        ok: from_candid_CouponCodePublic_n26(_uploadFile, _downloadFile, value.ok)
+        ok: from_candid_CouponCodePublic_n37(_uploadFile, _downloadFile, value.ok)
     } : "err" in value ? {
         __kind__: "err",
         err: value.err
     } : value;
 }
-function from_candid_variant_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n53(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     BA: null;
 } | {
     MA: null;
@@ -2732,7 +3146,7 @@ function from_candid_variant_n37(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): ExamType {
     return "BA" in value ? ExamType.BA : "MA" in value ? ExamType.MA : "BBA" in value ? ExamType.BBA : "BCA" in value ? ExamType.BCA : "BDS" in value ? ExamType.BDS : "BEd" in value ? ExamType.BEd : "BSc" in value ? ExamType.BSc : "CAT" in value ? ExamType.CAT : "CDS" in value ? ExamType.CDS : "GRE" in value ? ExamType.GRE : "JEE" in value ? ExamType.JEE : "LLB" in value ? ExamType.LLB : "LLM" in value ? ExamType.LLM : "MAT" in value ? ExamType.MAT : "MBA" in value ? ExamType.MBA : "MCA" in value ? ExamType.MCA : "MEd" in value ? ExamType.MEd : "MSc" in value ? ExamType.MSc : "NDA" in value ? ExamType.NDA : "SSC" in value ? ExamType.SSC : "BElectronicsEng" in value ? ExamType.BElectronicsEng : "Banking" in value ? ExamType.Banking : "MPharm" in value ? ExamType.MPharm : "MElectricalEng" in value ? ExamType.MElectricalEng : "BChemicalEng" in value ? ExamType.BChemicalEng : "UPPSC" in value ? ExamType.UPPSC : "UPSEE" in value ? ExamType.UPSEE : "APSC" in value ? ExamType.APSC : "BArch" in value ? ExamType.BArch : "BCom" in value ? ExamType.BCom : "BPSC" in value ? ExamType.BPSC : "CLAT" in value ? ExamType.CLAT : "BCECE" in value ? ExamType.BCECE : "GATE" in value ? ExamType.GATE : "GCET" in value ? ExamType.GCET : "GMAT" in value ? ExamType.GMAT : "GPSC" in value ? ExamType.GPSC : "JPSC" in value ? ExamType.JPSC : "KCET" in value ? ExamType.KCET : "KEAM" in value ? ExamType.KEAM : "KPSC" in value ? ExamType.KPSC : "MBBS" in value ? ExamType.MBBS : "MCom" in value ? ExamType.MCom : "MPSC" in value ? ExamType.MPSC : "NEET" in value ? ExamType.NEET : "OJEE" in value ? ExamType.OJEE : "OPSC" in value ? ExamType.OPSC : "PPSC" in value ? ExamType.PPSC : "RPSC" in value ? ExamType.RPSC : "TNEA" in value ? ExamType.TNEA : "BTech" in value ? ExamType.BTech : "UPSC" in value ? ExamType.UPSC : "WBCS" in value ? ExamType.WBCS : "WBJEE" in value ? ExamType.WBJEE : "CBSEBoard" in value ? ExamType.CBSEBoard : "AssamCEE" in value ? ExamType.AssamCEE : "BCivilEng" in value ? ExamType.BCivilEng : "BMechanicalEng" in value ? ExamType.BMechanicalEng : "StateBoardsClass10" in value ? ExamType.StateBoardsClass10 : "StateBoardsClass12" in value ? ExamType.StateBoardsClass12 : "TripuraPSC" in value ? ExamType.TripuraPSC : "MizoramPSC" in value ? ExamType.MizoramPSC : "Nursing" in value ? ExamType.Nursing : "MCivilEng" in value ? ExamType.MCivilEng : "MHTCET" in value ? ExamType.MHTCET : "TSEAMCET" in value ? ExamType.TSEAMCET : "ICSEBoard" in value ? ExamType.ICSEBoard : "HaryanaPSC" in value ? ExamType.HaryanaPSC : "GUJCET" in value ? ExamType.GUJCET : "MassCommunication" in value ? ExamType.MassCommunication : "MPPET" in value ? ExamType.MPPET : "MPPSC" in value ? ExamType.MPPSC : "BAerospaceEng" in value ? ExamType.BAerospaceEng : "GoaPSC" in value ? ExamType.GoaPSC : "Boards" in value ? ExamType.Boards : "MTech" in value ? ExamType.MTech : "TNPSC" in value ? ExamType.TNPSC : "MaharashtraBoard" in value ? ExamType.MaharashtraBoard : "NagalandPSC" in value ? ExamType.NagalandPSC : "MeghalayaPSC" in value ? ExamType.MeghalayaPSC : "UttarakhandPSC" in value ? ExamType.UttarakhandPSC : "AIIMS" in value ? ExamType.AIIMS : "APPSC" in value ? ExamType.APPSC : "BITEng" in value ? ExamType.BITEng : "HaryanaHSTES" in value ? ExamType.HaryanaHSTES : "BBiotech" in value ? ExamType.BBiotech : "HPCET" in value ? ExamType.HPCET : "HPPSC" in value ? ExamType.HPPSC : "BAutomobileEng" in value ? ExamType.BAutomobileEng : "MMechanicalEng" in value ? ExamType.MMechanicalEng : "BPharm" in value ? ExamType.BPharm : "APEAMCET" in value ? ExamType.APEAMCET : "SikkimPSC" in value ? ExamType.SikkimPSC : "BElectricalEng" in value ? ExamType.BElectricalEng : "CGPET" in value ? ExamType.CGPET : "CGPSC" in value ? ExamType.CGPSC : "JCECE" in value ? ExamType.JCECE : "International" in value ? ExamType.International : "JKCET" in value ? ExamType.JKCET : "JKPSC" in value ? ExamType.JKPSC : "FashionDesign" in value ? ExamType.FashionDesign : "ManipurPSC" in value ? ExamType.ManipurPSC : "Railway" in value ? ExamType.Railway : "Animation" in value ? ExamType.Animation : "HotelManagement" in value ? ExamType.HotelManagement : value;
 }
-async function from_candid_variant_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+async function from_candid_variant_n55(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: Array<_NotePublic>;
 } | {
     err: string;
@@ -2745,13 +3159,13 @@ async function from_candid_variant_n39(_uploadFile: (file: ExternalBlob) => Prom
 }> {
     return "ok" in value ? {
         __kind__: "ok",
-        ok: await from_candid_vec_n40(_uploadFile, _downloadFile, value.ok)
+        ok: await from_candid_vec_n56(_uploadFile, _downloadFile, value.ok)
     } : "err" in value ? {
         __kind__: "err",
         err: value.err
     } : value;
 }
-function from_candid_variant_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n57(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: {
         url: string;
         sessionId: string;
@@ -2776,7 +3190,7 @@ function from_candid_variant_n41(_uploadFile: (file: ExternalBlob) => Promise<Ui
         err: value.err
     } : value;
 }
-async function from_candid_variant_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+async function from_candid_variant_n58(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: _NotePublic;
 } | {
     err: string;
@@ -2789,13 +3203,13 @@ async function from_candid_variant_n42(_uploadFile: (file: ExternalBlob) => Prom
 }> {
     return "ok" in value ? {
         __kind__: "ok",
-        ok: await from_candid_NotePublic_n33(_uploadFile, _downloadFile, value.ok)
+        ok: await from_candid_NotePublic_n48(_uploadFile, _downloadFile, value.ok)
     } : "err" in value ? {
         __kind__: "err",
         err: value.err
     } : value;
 }
-function from_candid_variant_n45(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n61(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     admin: null;
 } | {
     user: null;
@@ -2804,7 +3218,7 @@ function from_candid_variant_n45(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): UserRole {
     return "admin" in value ? UserRole.admin : "user" in value ? UserRole.user : "guest" in value ? UserRole.guest : value;
 }
-function from_candid_variant_n50(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n66(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ReferralBonus: null;
 } | {
     Withdrawal: null;
@@ -2819,7 +3233,11 @@ function from_candid_variant_n50(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): TxType {
     return "ReferralBonus" in value ? TxType.ReferralBonus : "Withdrawal" in value ? TxType.Withdrawal : "TopUp" in value ? TxType.TopUp : "FeaturedListing" in value ? TxType.FeaturedListing : "Purchase" in value ? TxType.Purchase : "Earning" in value ? TxType.Earning : value;
 }
-function from_candid_variant_n58(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n74(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    noteRejected: null;
+} | {
+    disputeFiled: null;
+} | {
     withdrawalApproved: null;
 } | {
     referralBonusApproved: null;
@@ -2836,13 +3254,36 @@ function from_candid_variant_n58(_uploadFile: (file: ExternalBlob) => Promise<Ui
 } | {
     noteRemoved: null;
 } | {
+    disputeApproved: null;
+} | {
     earningsCredited: null;
 } | {
     noteApproved: null;
+} | {
+    disputeRejected: null;
 }): NotifType {
-    return "withdrawalApproved" in value ? NotifType.withdrawalApproved : "referralBonusApproved" in value ? NotifType.referralBonusApproved : "withdrawalRejected" in value ? NotifType.withdrawalRejected : "referralBonusPending" in value ? NotifType.referralBonusPending : "noteSold" in value ? NotifType.noteSold : "purchaseConfirmed" in value ? NotifType.purchaseConfirmed : "newCoupon" in value ? NotifType.newCoupon : "noteRemoved" in value ? NotifType.noteRemoved : "earningsCredited" in value ? NotifType.earningsCredited : "noteApproved" in value ? NotifType.noteApproved : value;
+    return "noteRejected" in value ? NotifType.noteRejected : "disputeFiled" in value ? NotifType.disputeFiled : "withdrawalApproved" in value ? NotifType.withdrawalApproved : "referralBonusApproved" in value ? NotifType.referralBonusApproved : "withdrawalRejected" in value ? NotifType.withdrawalRejected : "referralBonusPending" in value ? NotifType.referralBonusPending : "noteSold" in value ? NotifType.noteSold : "purchaseConfirmed" in value ? NotifType.purchaseConfirmed : "newCoupon" in value ? NotifType.newCoupon : "noteRemoved" in value ? NotifType.noteRemoved : "disputeApproved" in value ? NotifType.disputeApproved : "earningsCredited" in value ? NotifType.earningsCredited : "noteApproved" in value ? NotifType.noteApproved : "disputeRejected" in value ? NotifType.disputeRejected : value;
 }
-function from_candid_variant_n67(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    ok: null;
+} | {
+    err: string;
+}): {
+    __kind__: "ok";
+    ok: null;
+} | {
+    __kind__: "err";
+    err: string;
+} {
+    return "ok" in value ? {
+        __kind__: "ok",
+        ok: value.ok
+    } : "err" in value ? {
+        __kind__: "err",
+        err: value.err
+    } : value;
+}
+function from_candid_variant_n84(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     completed: {
         userPrincipal: [] | [string];
         response: string;
@@ -2865,13 +3306,13 @@ function from_candid_variant_n67(_uploadFile: (file: ExternalBlob) => Promise<Ui
 } {
     return "completed" in value ? {
         __kind__: "completed",
-        completed: from_candid_record_n68(_uploadFile, _downloadFile, value.completed)
+        completed: from_candid_record_n85(_uploadFile, _downloadFile, value.completed)
     } : "failed" in value ? {
         __kind__: "failed",
         failed: value.failed
     } : value;
 }
-function from_candid_variant_n74(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n91(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: _Purchase;
 } | {
     insufficientBalance: null;
@@ -2909,7 +3350,7 @@ function from_candid_variant_n74(_uploadFile: (file: ExternalBlob) => Promise<Ui
 } {
     return "ok" in value ? {
         __kind__: "ok",
-        ok: from_candid_Purchase_n60(_uploadFile, _downloadFile, value.ok)
+        ok: from_candid_Purchase_n76(_uploadFile, _downloadFile, value.ok)
     } : "insufficientBalance" in value ? {
         __kind__: "insufficientBalance",
         insufficientBalance: value.insufficientBalance
@@ -2930,63 +3371,25 @@ function from_candid_variant_n74(_uploadFile: (file: ExternalBlob) => Promise<Ui
         alreadyPurchased: value.alreadyPurchased
     } : value;
 }
-function from_candid_variant_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    ok: null;
-} | {
-    err: string;
-}): {
-    __kind__: "ok";
-    ok: null;
-} | {
-    __kind__: "err";
-    err: string;
-} {
-    return "ok" in value ? {
-        __kind__: "ok",
-        ok: value.ok
-    } : "err" in value ? {
-        __kind__: "err",
-        err: value.err
-    } : value;
+async function from_candid_vec_n56(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_NotePublic>): Promise<Array<NotePublic>> {
+    return await Promise.all(value.map(async (x)=>await from_candid_NotePublic_n48(_uploadFile, _downloadFile, x)));
 }
-function from_candid_variant_n9(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    ok: _WithdrawalRequest;
-} | {
-    err: string;
-}): {
-    __kind__: "ok";
-    ok: WithdrawalRequest;
-} | {
-    __kind__: "err";
-    err: string;
-} {
-    return "ok" in value ? {
-        __kind__: "ok",
-        ok: from_candid_WithdrawalRequest_n10(_uploadFile, _downloadFile, value.ok)
-    } : "err" in value ? {
-        __kind__: "err",
-        err: value.err
-    } : value;
+function from_candid_vec_n59(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_WithdrawalRequest>): Array<WithdrawalRequest> {
+    return value.map((x)=>from_candid_WithdrawalRequest_n24(_uploadFile, _downloadFile, x));
 }
-async function from_candid_vec_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_NotePublic>): Promise<Array<NotePublic>> {
-    return await Promise.all(value.map(async (x)=>await from_candid_NotePublic_n33(_uploadFile, _downloadFile, x)));
+function from_candid_vec_n62(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_WalletTransaction>): Array<WalletTransaction> {
+    return value.map((x)=>from_candid_WalletTransaction_n63(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n43(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_WithdrawalRequest>): Array<WithdrawalRequest> {
-    return value.map((x)=>from_candid_WithdrawalRequest_n10(_uploadFile, _downloadFile, x));
+function from_candid_vec_n67(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_ExamTypeLabel>): Array<ExamTypeLabel> {
+    return value.map((x)=>from_candid_ExamTypeLabel_n68(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n46(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_WalletTransaction>): Array<WalletTransaction> {
-    return value.map((x)=>from_candid_WalletTransaction_n47(_uploadFile, _downloadFile, x));
+function from_candid_vec_n70(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_NotifPublic>): Array<NotifPublic> {
+    return value.map((x)=>from_candid_NotifPublic_n71(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n51(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_ExamTypeLabel>): Array<ExamTypeLabel> {
-    return value.map((x)=>from_candid_ExamTypeLabel_n52(_uploadFile, _downloadFile, x));
+function from_candid_vec_n75(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Purchase>): Array<Purchase> {
+    return value.map((x)=>from_candid_Purchase_n76(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n54(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_NotifPublic>): Array<NotifPublic> {
-    return value.map((x)=>from_candid_NotifPublic_n55(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n59(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Purchase>): Array<Purchase> {
-    return value.map((x)=>from_candid_Purchase_n60(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n63(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<{
+function from_candid_vec_n80(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<{
     id: bigint;
     expiresAt: [] | [bigint];
     code: string;
@@ -2997,31 +3400,46 @@ function from_candid_vec_n63(_uploadFile: (file: ExternalBlob) => Promise<Uint8A
     code: string;
     discountPercent: bigint;
 }> {
-    return value.map((x)=>from_candid_record_n64(_uploadFile, _downloadFile, x));
+    return value.map((x)=>from_candid_record_n81(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n70(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_CouponCodePublic>): Array<CouponCodePublic> {
-    return value.map((x)=>from_candid_CouponCodePublic_n26(_uploadFile, _downloadFile, x));
+function from_candid_vec_n87(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_CouponCodePublic>): Array<CouponCodePublic> {
+    return value.map((x)=>from_candid_CouponCodePublic_n37(_uploadFile, _downloadFile, x));
 }
-function to_candid_CreateCouponInput_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: CreateCouponInput): _CreateCouponInput {
-    return to_candid_record_n24(_uploadFile, _downloadFile, value);
+function from_candid_vec_n9(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_DisputePublic>): Array<DisputePublic> {
+    return value.map((x)=>from_candid_DisputePublic_n10(_uploadFile, _downloadFile, x));
 }
-async function to_candid_CreateNoteInput_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: CreateNoteInput): Promise<_CreateNoteInput> {
-    return await to_candid_record_n29(_uploadFile, _downloadFile, value);
+function to_candid_CreateCouponInput_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: CreateCouponInput): _CreateCouponInput {
+    return to_candid_record_n35(_uploadFile, _downloadFile, value);
 }
-function to_candid_ExamType_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExamType): _ExamType {
-    return to_candid_variant_n32(_uploadFile, _downloadFile, value);
+function to_candid_CreateDisputeInput_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: CreateDisputeInput): _CreateDisputeInput {
+    return to_candid_record_n40(_uploadFile, _downloadFile, value);
 }
-async function to_candid_ExternalBlob_n30(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExternalBlob): Promise<_ExternalBlob> {
+async function to_candid_CreateNoteInput_n43(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: CreateNoteInput): Promise<_CreateNoteInput> {
+    return await to_candid_record_n44(_uploadFile, _downloadFile, value);
+}
+function to_candid_DisputeReason_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DisputeReason): _DisputeReason {
+    return to_candid_variant_n42(_uploadFile, _downloadFile, value);
+}
+function to_candid_DisputeStatus_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DisputeStatus): _DisputeStatus {
+    return to_candid_variant_n22(_uploadFile, _downloadFile, value);
+}
+function to_candid_ExamType_n46(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExamType): _ExamType {
+    return to_candid_variant_n47(_uploadFile, _downloadFile, value);
+}
+async function to_candid_ExternalBlob_n45(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExternalBlob): Promise<_ExternalBlob> {
     return await _uploadFile(value);
 }
-function to_candid_NoteFilter_n71(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: NoteFilter): _NoteFilter {
-    return to_candid_record_n72(_uploadFile, _downloadFile, value);
+function to_candid_NoteFilter_n88(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: NoteFilter): _NoteFilter {
+    return to_candid_record_n89(_uploadFile, _downloadFile, value);
 }
-async function to_candid_UpdateNoteInput_n76(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UpdateNoteInput): Promise<_UpdateNoteInput> {
-    return await to_candid_record_n77(_uploadFile, _downloadFile, value);
+function to_candid_ResolveDisputeInput_n19(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ResolveDisputeInput): _ResolveDisputeInput {
+    return to_candid_record_n20(_uploadFile, _downloadFile, value);
 }
-function to_candid_UserRole_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): _UserRole {
-    return to_candid_variant_n21(_uploadFile, _downloadFile, value);
+async function to_candid_UpdateNoteInput_n93(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UpdateNoteInput): Promise<_UpdateNoteInput> {
+    return await to_candid_record_n94(_uploadFile, _downloadFile, value);
+}
+function to_candid_UserRole_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): _UserRole {
+    return to_candid_variant_n32(_uploadFile, _downloadFile, value);
 }
 function to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ImmutableObjectStorageRefillInformation): __ImmutableObjectStorageRefillInformation {
     return to_candid_record_n3(_uploadFile, _downloadFile, value);
@@ -3029,10 +3447,37 @@ function to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile: (fil
 function to_candid_opt_n1(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ImmutableObjectStorageRefillInformation | null): [] | [__ImmutableObjectStorageRefillInformation] {
     return value === null ? candid_none() : candid_some(to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile, _downloadFile, value));
 }
-function to_candid_opt_n75(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: BankAccountDetails | null): [] | [_BankAccountDetails] {
+function to_candid_opt_n18(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: boolean | null): [] | [boolean] {
     return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_record_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function to_candid_opt_n92(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: BankAccountDetails | null): [] | [_BankAccountDetails] {
+    return value === null ? candid_none() : candid_some(value);
+}
+function to_candid_record_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    status: DisputeStatus;
+    adminDecision: string;
+    disputeId: DisputeId;
+}): {
+    status: _DisputeStatus;
+    adminDecision: string;
+    disputeId: _DisputeId;
+} {
+    return {
+        status: to_candid_DisputeStatus_n21(_uploadFile, _downloadFile, value.status),
+        adminDecision: value.adminDecision,
+        disputeId: value.disputeId
+    };
+}
+function to_candid_record_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    proposed_top_up_amount?: bigint;
+}): {
+    proposed_top_up_amount: [] | [bigint];
+} {
+    return {
+        proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none()
+    };
+}
+function to_candid_record_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     expiryTimestamp?: Timestamp;
     code: string;
     discountPercent: bigint;
@@ -3050,7 +3495,28 @@ function to_candid_record_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8
         maxUses: value.maxUses
     };
 }
-async function to_candid_record_n29(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function to_candid_record_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    buyerMessage: string;
+    noteId: NoteId;
+    description: string;
+    purchaseId: PurchaseId;
+    reason: DisputeReason;
+}): {
+    buyerMessage: string;
+    noteId: _NoteId;
+    description: string;
+    purchaseId: _PurchaseId;
+    reason: _DisputeReason;
+} {
+    return {
+        buyerMessage: value.buyerMessage,
+        noteId: value.noteId,
+        description: value.description,
+        purchaseId: value.purchaseId,
+        reason: to_candid_DisputeReason_n41(_uploadFile, _downloadFile, value.reason)
+    };
+}
+async function to_candid_record_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     title: string;
     subject: string;
     collegeName?: string;
@@ -3074,22 +3540,13 @@ async function to_candid_record_n29(_uploadFile: (file: ExternalBlob) => Promise
         subject: value.subject,
         collegeName: value.collegeName ? candid_some(value.collegeName) : candid_none(),
         description: value.description,
-        fileId: await to_candid_ExternalBlob_n30(_uploadFile, _downloadFile, value.fileId),
+        fileId: await to_candid_ExternalBlob_n45(_uploadFile, _downloadFile, value.fileId),
         price: value.price,
-        examType: to_candid_ExamType_n31(_uploadFile, _downloadFile, value.examType),
+        examType: to_candid_ExamType_n46(_uploadFile, _downloadFile, value.examType),
         courseType: value.courseType ? candid_some(value.courseType) : candid_none()
     };
 }
-function to_candid_record_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    proposed_top_up_amount?: bigint;
-}): {
-    proposed_top_up_amount: [] | [bigint];
-} {
-    return {
-        proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none()
-    };
-}
-function to_candid_record_n72(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function to_candid_record_n89(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     subject?: string;
     collegeName?: string;
     featuredOnly?: boolean;
@@ -3112,11 +3569,11 @@ function to_candid_record_n72(_uploadFile: (file: ExternalBlob) => Promise<Uint8
         featuredOnly: value.featuredOnly ? candid_some(value.featuredOnly) : candid_none(),
         maxPrice: value.maxPrice ? candid_some(value.maxPrice) : candid_none(),
         minPrice: value.minPrice ? candid_some(value.minPrice) : candid_none(),
-        examType: value.examType ? candid_some(to_candid_ExamType_n31(_uploadFile, _downloadFile, value.examType)) : candid_none(),
+        examType: value.examType ? candid_some(to_candid_ExamType_n46(_uploadFile, _downloadFile, value.examType)) : candid_none(),
         courseType: value.courseType ? candid_some(value.courseType) : candid_none()
     };
 }
-async function to_candid_record_n77(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+async function to_candid_record_n94(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: NoteId;
     title?: string;
     subject?: string;
@@ -3146,13 +3603,28 @@ async function to_candid_record_n77(_uploadFile: (file: ExternalBlob) => Promise
         collegeName: value.collegeName ? candid_some(value.collegeName) : candid_none(),
         description: value.description ? candid_some(value.description) : candid_none(),
         isActive: value.isActive ? candid_some(value.isActive) : candid_none(),
-        fileId: value.fileId ? candid_some(await to_candid_ExternalBlob_n30(_uploadFile, _downloadFile, value.fileId)) : candid_none(),
+        fileId: value.fileId ? candid_some(await to_candid_ExternalBlob_n45(_uploadFile, _downloadFile, value.fileId)) : candid_none(),
         price: value.price ? candid_some(value.price) : candid_none(),
-        examType: value.examType ? candid_some(to_candid_ExamType_n31(_uploadFile, _downloadFile, value.examType)) : candid_none(),
+        examType: value.examType ? candid_some(to_candid_ExamType_n46(_uploadFile, _downloadFile, value.examType)) : candid_none(),
         courseType: value.courseType ? candid_some(value.courseType) : candid_none()
     };
 }
-function to_candid_variant_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): {
+function to_candid_variant_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: NoteApprovalStatus): {
+    pending: null;
+} | {
+    approved: null;
+} | {
+    rejected: null;
+} {
+    return value == NoteApprovalStatus.pending ? {
+        pending: null
+    } : value == NoteApprovalStatus.approved ? {
+        approved: null
+    } : value == NoteApprovalStatus.rejected ? {
+        rejected: null
+    } : value;
+}
+function to_candid_variant_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): {
     admin: null;
 } | {
     user: null;
@@ -3167,7 +3639,30 @@ function to_candid_variant_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint
         guest: null
     } : value;
 }
-function to_candid_variant_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExamType): {
+function to_candid_variant_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DisputeReason): {
+    plagiarized: null;
+} | {
+    other: null;
+} | {
+    notAsDescribed: null;
+} | {
+    technicalIssues: null;
+} | {
+    poorQuality: null;
+} {
+    return value == DisputeReason.plagiarized ? {
+        plagiarized: null
+    } : value == DisputeReason.other ? {
+        other: null
+    } : value == DisputeReason.notAsDescribed ? {
+        notAsDescribed: null
+    } : value == DisputeReason.technicalIssues ? {
+        technicalIssues: null
+    } : value == DisputeReason.poorQuality ? {
+        poorQuality: null
+    } : value;
+}
+function to_candid_variant_n47(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExamType): {
     BA: null;
 } | {
     MA: null;
@@ -3590,8 +4085,8 @@ function to_candid_variant_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint
         HotelManagement: null
     } : value;
 }
-async function to_candid_vec_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<CreateNoteInput>): Promise<Array<_CreateNoteInput>> {
-    return await Promise.all(value.map(async (x)=>await to_candid_CreateNoteInput_n28(_uploadFile, _downloadFile, x)));
+async function to_candid_vec_n54(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<CreateNoteInput>): Promise<Array<_CreateNoteInput>> {
+    return await Promise.all(value.map(async (x)=>await to_candid_CreateNoteInput_n43(_uploadFile, _downloadFile, x)));
 }
 export interface CreateActorOptions {
     agent?: Agent;

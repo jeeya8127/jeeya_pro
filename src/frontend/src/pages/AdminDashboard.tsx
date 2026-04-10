@@ -1,7 +1,13 @@
 import type { Backend } from "@/backend";
-import type { NotePublic, WithdrawalRequest as WRBackend } from "@/backend.d";
+import type {
+  DisputePublic,
+  FraudAlertPublic,
+  NotePublic,
+  ResolveDisputeInput,
+  WithdrawalRequest as WRBackend,
+} from "@/backend.d";
 
-// Extended actor type for new backend methods not yet in generated bindings
+// Extended actor type for seller verification methods not yet in generated bindings
 type BackendWithVerification = Backend & {
   verifySeller(userId: { toText: () => string }): Promise<void>;
   unverifySeller(userId: { toText: () => string }): Promise<void>;
@@ -43,7 +49,10 @@ import {
   DollarSign,
   FileText,
   Gift,
+  MessageSquare,
+  Scale,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Star,
   Tag,
@@ -2198,6 +2207,806 @@ function SellerVerificationTab() {
   );
 }
 
+// ─── Approval Queue Tab ───────────────────────────────────────────────────────
+
+function ApprovalQueueTab() {
+  const { actor, isLoading: actorLoading } = useBackend();
+  const qc = useQueryClient();
+  const [rejectTarget, setRejectTarget] = useState<NotePublic | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+
+  const { data: pendingNotes = [], isLoading } = useQuery<NotePublic[]>({
+    queryKey: ["admin-pending-notes"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.getPendingNotes() as Promise<NotePublic[]>;
+    },
+    enabled: !!actor && !actorLoading,
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async (noteId: bigint) => {
+      if (!actor) throw new Error("Not connected");
+      await actor.approveNote(noteId);
+    },
+    onSuccess: () => {
+      toast.success("Note approved and published to marketplace");
+      void qc.invalidateQueries({ queryKey: ["admin-pending-notes"] });
+      void qc.invalidateQueries({ queryKey: ["admin-all-notes"] });
+      void qc.invalidateQueries({ queryKey: ["admin-stats"] });
+    },
+    onError: () => toast.error("Failed to approve note"),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async ({
+      noteId,
+      reason,
+    }: { noteId: bigint; reason: string }) => {
+      if (!actor) throw new Error("Not connected");
+      await actor.rejectNote(noteId, reason);
+    },
+    onSuccess: () => {
+      toast.success("Note rejected — seller has been notified");
+      setRejectTarget(null);
+      setRejectReason("");
+      void qc.invalidateQueries({ queryKey: ["admin-pending-notes"] });
+      void qc.invalidateQueries({ queryKey: ["admin-stats"] });
+    },
+    onError: (e: Error) => toast.error(e.message || "Failed to reject note"),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {Array.from({ length: 4 }, (_, i) => i).map((i) => (
+          <Skeleton key={i} className="h-20 w-full rounded-xl" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-xl border border-blue-200 bg-blue-50/50 px-4 py-3 dark:border-blue-800/40 dark:bg-blue-900/10">
+        <p className="text-sm text-blue-700 dark:text-blue-300 flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0" />
+          All notes are hidden by default until approved. Review each note
+          carefully before approving for marketplace visibility.
+        </p>
+      </div>
+
+      {pendingNotes.length === 0 ? (
+        <div className="rounded-xl border border-border bg-muted/20 py-16 text-center">
+          <CheckCircle className="mx-auto mb-3 h-10 w-10 text-green-500 opacity-60" />
+          <p className="font-medium text-foreground">Approval queue is clear</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            All submitted notes have been reviewed
+          </p>
+        </div>
+      ) : (
+        <div
+          className="overflow-x-auto rounded-xl border border-border"
+          data-ocid="pending-notes-table"
+        >
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/40">
+                <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                  Title
+                </th>
+                <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                  Subject / Exam
+                </th>
+                <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                  Seller
+                </th>
+                <th className="px-4 py-3 text-right font-semibold text-muted-foreground">
+                  Price
+                </th>
+                <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                  Uploaded
+                </th>
+                <th className="px-4 py-3 text-right font-semibold text-muted-foreground">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendingNotes.map((note) => (
+                <tr
+                  key={note.id.toString()}
+                  data-ocid="pending-note-row"
+                  className="border-b border-border/50 transition-colors hover:bg-muted/20 last:border-0"
+                >
+                  <td className="max-w-[200px] px-4 py-3">
+                    <p className="truncate font-medium text-foreground">
+                      {note.title}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-medium text-foreground">
+                        {note.subject}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {String(note.examType)}
+                      </p>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                    {shortPrincipal(note.sellerId)}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                    ₹{note.price.toString()}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
+                    {formatTs(note.createdAt)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        size="sm"
+                        data-ocid="approve-pending-note-btn"
+                        disabled={
+                          approveMutation.isPending || rejectMutation.isPending
+                        }
+                        onClick={() => approveMutation.mutate(note.id)}
+                        className="gap-1 bg-green-600 hover:bg-green-700 text-white text-xs h-7 px-2"
+                      >
+                        <CheckCircle className="h-3 w-3" /> Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        data-ocid="reject-pending-note-btn"
+                        disabled={
+                          approveMutation.isPending || rejectMutation.isPending
+                        }
+                        onClick={() => {
+                          setRejectTarget(note);
+                          setRejectReason("");
+                        }}
+                        className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10 text-xs h-7 px-2"
+                      >
+                        <XCircle className="h-3 w-3" /> Reject
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Rejection Reason Dialog */}
+      <Dialog
+        open={!!rejectTarget}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRejectTarget(null);
+            setRejectReason("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <XCircle className="h-5 w-5 text-destructive" />
+              Reject Note
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {rejectTarget && (
+              <div className="rounded-xl bg-muted/40 p-3 text-sm">
+                <span className="font-medium text-foreground">
+                  {rejectTarget.title}
+                </span>
+                <span className="ml-2 text-muted-foreground">
+                  · {rejectTarget.subject}
+                </span>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="note-reject-reason">Reason for rejection *</Label>
+              <Textarea
+                id="note-reject-reason"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="e.g. Poor quality, incomplete content, duplicate note, copyright violation…"
+                rows={4}
+                data-ocid="note-reject-reason-input"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              This reason will be sent to the seller so they can fix and
+              resubmit.
+            </p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRejectTarget(null);
+                setRejectReason("");
+              }}
+              disabled={rejectMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              data-ocid="confirm-reject-note-btn"
+              disabled={rejectMutation.isPending || !rejectReason.trim()}
+              onClick={() =>
+                rejectTarget &&
+                rejectMutation.mutate({
+                  noteId: rejectTarget.id,
+                  reason: rejectReason.trim(),
+                })
+              }
+            >
+              {rejectMutation.isPending ? "Rejecting…" : "Send Rejection"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// ─── Disputes Tab ─────────────────────────────────────────────────────────────
+
+function DisputeStatusBadge({ status }: { status: string }) {
+  if (status === "approved") {
+    return (
+      <Badge
+        variant="outline"
+        className="border-green-300 bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400 gap-1 text-xs"
+      >
+        <CheckCircle className="h-3 w-3" /> Refunded
+      </Badge>
+    );
+  }
+  if (status === "rejected") {
+    return (
+      <Badge variant="destructive" className="gap-1 text-xs">
+        <XCircle className="h-3 w-3" /> Dismissed
+      </Badge>
+    );
+  }
+  return (
+    <Badge
+      variant="outline"
+      className="border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400 gap-1 text-xs"
+    >
+      <Clock className="h-3 w-3" /> Pending
+    </Badge>
+  );
+}
+
+function DisputesTab() {
+  const { actor, isLoading: actorLoading } = useBackend();
+  const qc = useQueryClient();
+  const [expandedId, setExpandedId] = useState<bigint | null>(null);
+  const [decisions, setDecisions] = useState<Record<string, string>>({});
+
+  const { data: disputes = [], isLoading } = useQuery<DisputePublic[]>({
+    queryKey: ["admin-disputes"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.adminListAllDisputes() as Promise<DisputePublic[]>;
+    },
+    enabled: !!actor && !actorLoading,
+  });
+
+  const resolveMutation = useMutation({
+    mutationFn: async ({
+      disputeId,
+      status,
+      adminDecision,
+    }: {
+      disputeId: bigint;
+      status: "approved" | "rejected";
+      adminDecision: string;
+    }) => {
+      if (!actor) throw new Error("Not connected");
+      const input: ResolveDisputeInput = {
+        disputeId,
+        adminDecision,
+        status: status as unknown as ResolveDisputeInput["status"],
+      };
+      await actor.adminResolveDispute(input);
+    },
+    onSuccess: (_, { status }) => {
+      toast.success(
+        status === "approved"
+          ? "Refund approved — buyer wallet credited"
+          : "Dispute dismissed",
+      );
+      void qc.invalidateQueries({ queryKey: ["admin-disputes"] });
+      void qc.invalidateQueries({ queryKey: ["admin-stats"] });
+    },
+    onError: (e: Error) =>
+      toast.error(e.message || "Failed to resolve dispute"),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {Array.from({ length: 4 }, (_, i) => i).map((i) => (
+          <Skeleton key={i} className="h-20 w-full rounded-xl" />
+        ))}
+      </div>
+    );
+  }
+
+  const pending = disputes.filter((d) => d.status === "pending");
+  const resolved = disputes.filter((d) => d.status !== "pending");
+
+  return (
+    <div className="space-y-8">
+      <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-4 py-3 dark:border-amber-800/40 dark:bg-amber-900/10">
+        <p className="text-sm text-amber-700 dark:text-amber-300 flex items-center gap-2">
+          <Scale className="h-4 w-4 shrink-0" />
+          All disputes require manual admin review. Approving a refund credits
+          the buyer's wallet. No auto-refunds.
+        </p>
+      </div>
+
+      {/* Pending Disputes */}
+      <section>
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/30">
+            <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          </div>
+          <h3 className="font-semibold text-foreground text-lg">
+            Pending Disputes
+          </h3>
+          {pending.length > 0 && (
+            <span
+              className="rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+              data-ocid="pending-disputes-count"
+            >
+              {pending.length}
+            </span>
+          )}
+        </div>
+
+        {pending.length === 0 ? (
+          <div className="rounded-xl border border-border bg-muted/20 py-10 text-center">
+            <CheckCircle className="mx-auto mb-2 h-8 w-8 text-green-500 opacity-60" />
+            <p className="text-sm text-muted-foreground">No pending disputes</p>
+          </div>
+        ) : (
+          <div className="space-y-3" data-ocid="pending-disputes-list">
+            {pending.map((dispute) => {
+              const idStr = dispute.id.toString();
+              const decision = decisions[idStr] ?? "";
+              const isExpanded = expandedId === dispute.id;
+              return (
+                <div
+                  key={idStr}
+                  data-ocid="dispute-row"
+                  className="rounded-xl border border-border overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedId(isExpanded ? null : dispute.id)
+                    }
+                    className="w-full flex items-center justify-between gap-4 px-4 py-3 hover:bg-muted/30 transition-colors text-left"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-foreground text-sm">
+                          Note #{dispute.noteId.toString()}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className="border-border text-xs"
+                        >
+                          {dispute.reason}
+                        </Badge>
+                        <DisputeStatusBadge status={dispute.status} />
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Buyer: {shortPrincipal(dispute.buyerId)} · Seller:{" "}
+                        {shortPrincipal(dispute.sellerId)} ·{" "}
+                        {formatTs(dispute.createdAt)}
+                      </p>
+                    </div>
+                    <MessageSquare className="h-4 w-4 text-muted-foreground shrink-0" />
+                  </button>
+
+                  {isExpanded && (
+                    <div className="border-t border-border bg-muted/20 px-4 py-4 space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                            Buyer's Complaint
+                          </p>
+                          <p className="text-sm text-foreground bg-card rounded-lg p-3 border border-border">
+                            {dispute.buyerMessage || dispute.description}
+                          </p>
+                        </div>
+                        {dispute.sellerResponse && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                              Seller's Response
+                            </p>
+                            <p className="text-sm text-foreground bg-card rounded-lg p-3 border border-border">
+                              {dispute.sellerResponse}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor={`decision-${idStr}`}
+                          className="text-xs font-semibold"
+                        >
+                          Admin Decision *
+                        </Label>
+                        <Textarea
+                          id={`decision-${idStr}`}
+                          value={decision}
+                          onChange={(e) =>
+                            setDecisions((p) => ({
+                              ...p,
+                              [idStr]: e.target.value,
+                            }))
+                          }
+                          placeholder="Describe your decision and reasoning…"
+                          rows={2}
+                          data-ocid={`dispute-decision-input-${idStr}`}
+                        />
+                      </div>
+
+                      <div className="flex gap-2 flex-wrap">
+                        <Button
+                          size="sm"
+                          data-ocid={`approve-refund-btn-${idStr}`}
+                          disabled={
+                            resolveMutation.isPending || !decision.trim()
+                          }
+                          onClick={() =>
+                            resolveMutation.mutate({
+                              disputeId: dispute.id,
+                              status: "approved",
+                              adminDecision: decision.trim(),
+                            })
+                          }
+                          className="gap-1 bg-green-600 hover:bg-green-700 text-white"
+                        >
+                          <CheckCircle className="h-3.5 w-3.5" /> Approve Refund
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-ocid={`reject-dispute-btn-${idStr}`}
+                          disabled={
+                            resolveMutation.isPending || !decision.trim()
+                          }
+                          onClick={() =>
+                            resolveMutation.mutate({
+                              disputeId: dispute.id,
+                              status: "rejected",
+                              adminDecision: decision.trim(),
+                            })
+                          }
+                          className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Reject Dispute
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Resolved Disputes */}
+      {resolved.length > 0 && (
+        <section>
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted">
+              <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            </div>
+            <h3 className="font-semibold text-foreground text-lg">
+              Resolved Disputes
+            </h3>
+            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+              {resolved.length}
+            </span>
+          </div>
+          <div
+            className="overflow-x-auto rounded-xl border border-border"
+            data-ocid="resolved-disputes-table"
+          >
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40">
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Note
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Reason
+                  </th>
+                  <th className="px-4 py-3 text-center font-semibold text-muted-foreground">
+                    Outcome
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Admin Decision
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Resolved
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {resolved.map((d) => (
+                  <tr
+                    key={d.id.toString()}
+                    data-ocid="resolved-dispute-row"
+                    className="border-b border-border/50 hover:bg-muted/20 last:border-0"
+                  >
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      #{d.noteId.toString()}
+                    </td>
+                    <td className="px-4 py-3 text-xs">{d.reason}</td>
+                    <td className="px-4 py-3 text-center">
+                      <DisputeStatusBadge status={d.status} />
+                    </td>
+                    <td className="max-w-[200px] px-4 py-3">
+                      <p className="truncate text-xs text-muted-foreground">
+                        {d.adminDecision ?? "—"}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {d.resolvedAt ? formatTs(d.resolvedAt) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// ─── Fraud Alerts Tab ─────────────────────────────────────────────────────────
+
+function FraudAlertsTab() {
+  const { actor, isLoading: actorLoading } = useBackend();
+  const qc = useQueryClient();
+
+  const { data: alerts = [], isLoading } = useQuery<FraudAlertPublic[]>({
+    queryKey: ["admin-fraud-alerts"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.adminListFraudAlerts(null) as Promise<FraudAlertPublic[]>;
+    },
+    enabled: !!actor && !actorLoading,
+  });
+
+  const resolveMutation = useMutation({
+    mutationFn: async (alertId: bigint) => {
+      if (!actor) throw new Error("Not connected");
+      await actor.adminResolveFraudAlert(alertId);
+    },
+    onSuccess: () => {
+      toast.success("Fraud alert resolved");
+      void qc.invalidateQueries({ queryKey: ["admin-fraud-alerts"] });
+    },
+    onError: (e: Error) => toast.error(e.message || "Failed to resolve alert"),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {Array.from({ length: 4 }, (_, i) => i).map((i) => (
+          <Skeleton key={i} className="h-16 w-full rounded-xl" />
+        ))}
+      </div>
+    );
+  }
+
+  const unresolvedAlerts = alerts.filter((a) => !a.resolved);
+  const resolvedAlerts = alerts.filter((a) => a.resolved);
+
+  return (
+    <div className="space-y-8">
+      <div className="rounded-xl border border-rose-200 bg-rose-50/50 px-4 py-3 dark:border-rose-800/40 dark:bg-rose-900/10">
+        <p className="text-sm text-rose-700 dark:text-rose-300 flex items-center gap-2">
+          <ShieldAlert className="h-4 w-4 shrink-0" />
+          Fraud alerts are triggered when a seller has multiple disputes or
+          suspicious patterns. Sellers with avg rating &lt;3.0 and ≥2 disputes
+          are flagged automatically.
+        </p>
+      </div>
+
+      {/* Active Alerts */}
+      <section>
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 dark:bg-rose-900/30">
+            <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+          </div>
+          <h3 className="font-semibold text-foreground text-lg">
+            Active Fraud Alerts
+          </h3>
+          {unresolvedAlerts.length > 0 && (
+            <span
+              className="rounded-full bg-rose-100 px-2.5 py-0.5 text-sm font-bold text-rose-700 dark:bg-rose-900/30 dark:text-rose-400"
+              data-ocid="fraud-alerts-count"
+            >
+              {unresolvedAlerts.length}
+            </span>
+          )}
+        </div>
+
+        {unresolvedAlerts.length === 0 ? (
+          <div className="rounded-xl border border-border bg-muted/20 py-12 text-center">
+            <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-green-500 opacity-60" />
+            <p className="font-medium text-foreground">
+              No active fraud alerts
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              All sellers are in good standing
+            </p>
+          </div>
+        ) : (
+          <div
+            className="overflow-x-auto rounded-xl border border-border"
+            data-ocid="fraud-alerts-table"
+          >
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40">
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Seller
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Reason
+                  </th>
+                  <th className="px-4 py-3 text-center font-semibold text-muted-foreground">
+                    Disputes
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Flagged On
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold text-muted-foreground">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {unresolvedAlerts.map((alert) => (
+                  <tr
+                    key={alert.id.toString()}
+                    data-ocid="fraud-alert-row"
+                    className="border-b border-border/50 transition-colors hover:bg-muted/20 last:border-0"
+                  >
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      {shortPrincipal(alert.sellerId)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 dark:bg-rose-900/20 dark:border-rose-700 dark:text-rose-400">
+                        <AlertTriangle className="h-3 w-3" />
+                        {alert.reason}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-xs font-bold text-rose-700 dark:bg-rose-900/30 dark:text-rose-400">
+                        {alert.disputeCount.toString()}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {formatTs(alert.createdAt)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        data-ocid={`resolve-fraud-alert-btn-${alert.id}`}
+                        disabled={resolveMutation.isPending}
+                        onClick={() => resolveMutation.mutate(alert.id)}
+                        className="gap-1 border-green-300 text-green-700 hover:bg-green-50 dark:text-green-400 text-xs h-7 px-2"
+                      >
+                        <CheckCircle className="h-3 w-3" /> Resolve Alert
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Resolved Alerts */}
+      {resolvedAlerts.length > 0 && (
+        <section>
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted">
+              <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            </div>
+            <h3 className="font-semibold text-foreground text-lg">
+              Resolved Alerts
+            </h3>
+            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+              {resolvedAlerts.length}
+            </span>
+          </div>
+          <div
+            className="overflow-x-auto rounded-xl border border-border"
+            data-ocid="resolved-alerts-table"
+          >
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/40">
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Seller
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Reason
+                  </th>
+                  <th className="px-4 py-3 text-center font-semibold text-muted-foreground">
+                    Disputes
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                    Flagged On
+                  </th>
+                  <th className="px-4 py-3 text-center font-semibold text-muted-foreground">
+                    Status
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {resolvedAlerts.map((alert) => (
+                  <tr
+                    key={alert.id.toString()}
+                    data-ocid="resolved-alert-row"
+                    className="border-b border-border/50 hover:bg-muted/20 last:border-0"
+                  >
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      {shortPrincipal(alert.sellerId)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {alert.reason}
+                    </td>
+                    <td className="px-4 py-3 text-center text-muted-foreground">
+                      {alert.disputeCount.toString()}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {formatTs(alert.createdAt)}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <Badge
+                        variant="outline"
+                        className="border-green-300 bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400 text-xs gap-1"
+                      >
+                        <CheckCircle className="h-3 w-3" /> Resolved
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 // ─── Settings Tab ─────────────────────────────────────────────────────────────
 
 function SettingsTab() {
@@ -2331,6 +3140,24 @@ export function AdminDashboardPage() {
     enabled: !!actor && !actorLoading && isAdmin === true,
   });
 
+  const { data: pendingNotes = [] } = useQuery<NotePublic[]>({
+    queryKey: ["admin-pending-notes"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.getPendingNotes() as Promise<NotePublic[]>;
+    },
+    enabled: !!actor && !actorLoading && isAdmin === true,
+  });
+
+  const { data: fraudAlerts = [] } = useQuery<FraudAlertPublic[]>({
+    queryKey: ["admin-fraud-alerts"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.adminListFraudAlerts(null) as Promise<FraudAlertPublic[]>;
+    },
+    enabled: !!actor && !actorLoading && isAdmin === true,
+  });
+
   useEffect(() => {
     if (!adminCheckLoading && !actorLoading && isAdmin === false) {
       void navigate({ to: "/" });
@@ -2343,7 +3170,7 @@ export function AdminDashboardPage() {
         <div className="space-y-3 text-center">
           <ShieldCheck className="mx-auto h-10 w-10 animate-pulse text-primary" />
           <p className="text-sm text-muted-foreground">
-            Verifying admin access\u2026
+            Verifying admin access…
           </p>
         </div>
       </div>
@@ -2353,6 +3180,8 @@ export function AdminDashboardPage() {
   if (isAdmin === false) return null;
 
   const pendingCount = stats?.pendingWithdrawals ?? 0n;
+  const pendingNotesCount = pendingNotes.length;
+  const unresolvedFraudCount = fraudAlerts.filter((a) => !a.resolved).length;
 
   return (
     <div className="min-h-screen bg-background">
@@ -2405,7 +3234,7 @@ export function AdminDashboardPage() {
             />
             <StatCard
               label="Commission Earned"
-              value={`\u20B9${stats.totalCommission.toString()}`}
+              value={`₹${stats.totalCommission.toString()}`}
               icon={<DollarSign className="h-5 w-5" />}
               gradient="bg-gradient-to-br from-violet-500 to-purple-700"
             />
@@ -2437,6 +3266,19 @@ export function AdminDashboardPage() {
               Overview
             </TabsTrigger>
             <TabsTrigger
+              value="approval-queue"
+              data-ocid="admin-approval-queue-tab-trigger"
+              className="relative rounded-lg px-4 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+            >
+              <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+              Approval Queue
+              {pendingNotesCount > 0 && (
+                <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold leading-none text-white">
+                  {pendingNotesCount}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger
               value="users"
               className="rounded-lg px-4 data-[state=active]:bg-card data-[state=active]:shadow-sm"
             >
@@ -2447,6 +3289,27 @@ export function AdminDashboardPage() {
               className="rounded-lg px-4 data-[state=active]:bg-card data-[state=active]:shadow-sm"
             >
               Notes
+            </TabsTrigger>
+            <TabsTrigger
+              value="disputes"
+              data-ocid="admin-disputes-tab-trigger"
+              className="relative rounded-lg px-4 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+            >
+              <Scale className="mr-1.5 h-3.5 w-3.5" />
+              Disputes
+            </TabsTrigger>
+            <TabsTrigger
+              value="fraud-alerts"
+              data-ocid="admin-fraud-alerts-tab-trigger"
+              className="relative rounded-lg px-4 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+            >
+              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+              Fraud Alerts
+              {unresolvedFraudCount > 0 && (
+                <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white">
+                  {unresolvedFraudCount}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger
               value="withdrawals"
@@ -2511,12 +3374,27 @@ export function AdminDashboardPage() {
             )}
           </TabsContent>
 
+          <TabsContent
+            value="approval-queue"
+            data-ocid="admin-approval-queue-tab"
+          >
+            <ApprovalQueueTab />
+          </TabsContent>
+
           <TabsContent value="users" data-ocid="admin-users-tab">
             <UsersTab />
           </TabsContent>
 
           <TabsContent value="notes" data-ocid="admin-notes-tab">
             <NotesTab />
+          </TabsContent>
+
+          <TabsContent value="disputes" data-ocid="admin-disputes-tab">
+            <DisputesTab />
+          </TabsContent>
+
+          <TabsContent value="fraud-alerts" data-ocid="admin-fraud-alerts-tab">
+            <FraudAlertsTab />
           </TabsContent>
 
           <TabsContent value="withdrawals" data-ocid="admin-withdrawals-tab">
