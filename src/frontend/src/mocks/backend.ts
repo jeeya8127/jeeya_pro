@@ -1,11 +1,46 @@
-import type { backendInterface, ExamType, UserRole, NotePublic, Purchase, FlagReportPublic, StripeSessionStatus, TransformationOutput, RatingPublic, _ImmutableObjectStorageCreateCertificateResult, _ImmutableObjectStorageRefillResult, NotifPublic } from "../backend";
-import { NoteApprovalStatus, PayoutStatus, NotifType } from "../backend";
+import type {
+  backendInterface,
+  ExamType,
+  UserRole,
+  NotePublic,
+  Purchase,
+  FlagReportPublic,
+  StripeSessionStatus,
+  TransformationOutput,
+  RatingPublic,
+  _ImmutableObjectStorageCreateCertificateResult,
+  _ImmutableObjectStorageRefillResult,
+  NotifPublic,
+  DisputePublic,
+  WalletTransaction,
+  AIVerificationResult,
+  NotePreviewSession,
+  SellerReputationPublic,
+  RazorpayOrderPublic,
+} from "../backend";
+import { NoteApprovalStatus, PayoutStatus, NotifType, TrustBadge, TxType, RazorpayOrderStatus } from "../backend";
 import { Principal } from "@icp-sdk/core/principal";
 
 // WithdrawalStatus == NoteApprovalStatus (same enum values)
 const WithdrawalStatus = NoteApprovalStatus;
 
 const samplePrincipal = Principal.fromText("2vxsx-fae");
+
+function makePaginatedResult<T>(items: T[]): {
+  total: bigint;
+  hasMore: boolean;
+  offset: bigint;
+  limit: bigint;
+  items: T[];
+} {
+  return {
+    items,
+    total: BigInt(items.length),
+    offset: BigInt(0),
+    limit: BigInt(20),
+    hasMore: false,
+  };
+}
 
 function makeNote(id: number, title: string, subject: string, examType: string, price: number, salesCount: number, opts: Partial<NotePublic> = {}): NotePublic {
   return {
@@ -57,6 +92,45 @@ function mockWithdrawal(id: bigint, amount: bigint, status: typeof WithdrawalSta
     payoutStatus: PayoutStatus.pending,
   };
 }
+
+function mockDispute(id: number): DisputePublic {
+  return {
+    id: BigInt(id),
+    status: NoteApprovalStatus.pending as unknown as DisputePublic["status"],
+    buyerMessage: "The notes were not as described.",
+    noteId: BigInt(1),
+    createdAt: BigInt(Date.now() - 86400000 * id) * BigInt(1000000),
+    description: "The notes lacked detail on important topics.",
+    buyerId: samplePrincipal,
+    sellerId: samplePrincipal,
+    purchaseId: BigInt(id),
+    reason: "notAsDescribed" as unknown as import("../backend").DisputeReason,
+  };
+}
+
+function mockTx(id: number, txType: TxType, amount: number, description: string): WalletTransaction {
+  return {
+    id: BigInt(id),
+    userId: samplePrincipal,
+    txType,
+    amount: BigInt(amount),
+    description,
+    timestamp: BigInt(Date.now() - 86400000 * id) * BigInt(1000000),
+  };
+}
+
+const mockSellerReputation: SellerReputationPublic = {
+  totalRatings: BigInt(24),
+  lastCalculated: BigInt(Date.now()) * BigInt(1000000),
+  trustScore: BigInt(87),
+  disputeCount: BigInt(1),
+  successfulDisputeCount: BigInt(0),
+  trustBadge: TrustBadge.trusted,
+  hasWarning: false,
+  salesCount: BigInt(142),
+  sellerId: samplePrincipal,
+  avgRating: 4.7,
+};
 
 export const mockBackend: backendInterface = {
   assignCallerUserRole: async (_user, _role) => undefined,
@@ -264,7 +338,13 @@ export const mockBackend: backendInterface = {
     maintenanceMode: false,
     commissionRate: BigInt(5),
   }),
-  getTransactionHistory: async () => [],
+  getTransactionHistory: async (_offset, _limit) => makePaginatedResult<WalletTransaction>([
+    mockTx(1, TxType.Purchase, -4900, "Purchased: JEE Advanced Physics"),
+    mockTx(2, TxType.TopUp, 10000, "Wallet top-up via Stripe"),
+    mockTx(3, TxType.Earning, 4655, "Sale of NEET Biology notes"),
+    mockTx(4, TxType.RazorpayTopUp, 20000, "Wallet top-up via Razorpay"),
+    mockTx(5, TxType.ReferralBonus, 1000, "Referral bonus from Priya Sharma"),
+  ]),
   listAllUsers: async (_input) => [],
   reinstateUser: async (_userId) => undefined,
   removeNote: async (_noteId) => undefined,
@@ -484,23 +564,15 @@ export const mockBackend: backendInterface = {
   getPendingNotes: async () => [],
   rejectNote: async (_noteId, _reason) => undefined,
   // ── Disputes ─────────────────────────────────────────────────────────────────
-  adminListAllDisputes: async () => [],
+  adminListAllDisputes: async (_offset, _limit) => makePaginatedResult<DisputePublic>([
+    mockDispute(1),
+    mockDispute(2),
+  ]),
   adminResolveDispute: async (_input) => true,
   // ── Dispute (buyer/seller) ────────────────────────────────────────────────────
-  createDispute: async (_input, _sellerId) => ({
-    id: BigInt(1),
-    purchaseId: BigInt(1),
-    noteId: BigInt(1),
-    buyerId: samplePrincipal,
-    sellerId: samplePrincipal,
-    reason: "other" as import("../backend").DisputeReason,
-    description: "",
-    buyerMessage: "",
-    status: NoteApprovalStatus.pending as unknown as import("../backend").DisputePublic["status"],
-    createdAt: BigInt(Date.now()) * BigInt(1000000),
-  }),
-  getDisputesAgainstMe: async () => [],
-  getMyDisputes: async () => [],
+  createDispute: async (_input, _sellerId) => mockDispute(1),
+  getDisputesAgainstMe: async (_offset, _limit) => makePaginatedResult<DisputePublic>([mockDispute(2)]),
+  getMyDisputes: async (_offset, _limit) => makePaginatedResult<DisputePublic>([mockDispute(1)]),
   respondToDispute: async (_disputeId, _response) => true,
   // ── Note Rejection / Resubmission ─────────────────────────────────────────────
   getNoteRejection: async (_noteId) => null,
@@ -527,5 +599,72 @@ export const mockBackend: backendInterface = {
     hasWarning: false,
     sellerId: samplePrincipal,
     avgRating: 5.0,
+    trustScore: BigInt(50),
+    trustBadge: TrustBadge.newSeller,
+    salesCount: BigInt(0),
   }),
+  // ── New: Seller Trust ─────────────────────────────────────────────────────────
+  getSellerTrust: async (_sellerId) => mockSellerReputation,
+  recalcSellerTrust: async (_sellerId) => undefined,
+  // ── New: Note Preview ─────────────────────────────────────────────────────────
+  startNotePreview: async (noteId): Promise<NotePreviewSession> => ({
+    noteId,
+    userId: samplePrincipal,
+    startedAt: BigInt(Date.now()) * BigInt(1000000),
+    expiresAt: BigInt(Date.now() + 5 * 60 * 1000) * BigInt(1000000),
+    isExpired: false,
+  }),
+  isNotePreviewActive: async (_noteId) => false,
+  getNotePreviewSession: async (_noteId): Promise<NotePreviewSession | null> => null,
+  // ── New: AI Verification ──────────────────────────────────────────────────────
+  verifyNoteWithAI: async (noteId): Promise<AIVerificationResult> => ({
+    noteId,
+    checkedAt: BigInt(Date.now()) * BigInt(1000000),
+    relevanceScore: BigInt(82),
+    qualityScore: BigInt(78),
+    flags: [],
+    confidence: BigInt(90),
+    passed: true,
+    warningIssued: false,
+  }),
+  getAIVerificationResult: async (_noteId): Promise<AIVerificationResult | null> => ({
+    noteId: _noteId,
+    checkedAt: BigInt(Date.now() - 86400000) * BigInt(1000000),
+    relevanceScore: BigInt(82),
+    qualityScore: BigInt(78),
+    flags: [],
+    confidence: BigInt(90),
+    passed: true,
+    warningIssued: false,
+  }),
+  listNotesWithAIFlags: async (_input) => makePaginatedResult<AIVerificationResult>([]),
+  // ── New: Razorpay ─────────────────────────────────────────────────────────────
+  setRazorpayConfig: async (_config) => undefined,
+  isRazorpayConfigured: async () => true,
+  createRazorpayOrder: async (noteId): Promise<RazorpayOrderPublic> => ({
+    orderId: `order_mock_${Date.now()}`,
+    amount: BigInt(4900),
+    currency: "INR",
+    noteId,
+    buyerId: samplePrincipal,
+    createdAt: BigInt(Date.now()) * BigInt(1000000),
+    status: RazorpayOrderStatus.created,
+  }),
+  verifyRazorpayPayment: async (_orderId, _paymentId, _signature) => true,
+  getRazorpayOrder: async (_orderId): Promise<RazorpayOrderPublic | null> => null,
+  // ── New: Paginated Notes ──────────────────────────────────────────────────────
+  listNotesPaginated: async (filter, _offset, _limit) => {
+    const filtered = allNotes.filter(n => {
+      if (filter.examType && n.examType !== filter.examType) return false;
+      if (filter.subject && !n.subject.toLowerCase().includes(filter.subject.toLowerCase())) return false;
+      if (filter.collegeName && n.collegeName !== filter.collegeName) return false;
+      if (filter.minPrice !== undefined && n.price < filter.minPrice) return false;
+      if (filter.maxPrice !== undefined && n.price > filter.maxPrice) return false;
+      if (filter.featuredOnly && !n.isFeatured) return false;
+      return true;
+    });
+    return makePaginatedResult<NotePublic>(filtered);
+  },
+  getSellerNotesPaginated: async (_sellerId, _offset, _limit) =>
+    makePaginatedResult<NotePublic>([sampleNote1, sampleNote4]),
 };

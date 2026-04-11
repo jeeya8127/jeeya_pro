@@ -85,7 +85,9 @@ export function Footer() {
             <span className="font-semibold text-foreground">Notes4study</span>.
             All rights reserved.
           </p>
-          <p className="text-xs">Prices in INR · Secure payments via Stripe</p>
+          <p className="text-xs">
+            Prices in INR · Secure payments via Razorpay &amp; Stripe
+          </p>
         </div>
       </div>
     </footer>

@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBackend } from "@/hooks/use-backend";
 import { useInternetIdentity } from "@caffeineai/core-infrastructure";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   BookOpen,
@@ -32,7 +32,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { MobileSidebar } from "./Sidebar";
 
@@ -77,8 +77,20 @@ export function Header({ isAdmin = false }: HeaderProps) {
       })
     | null;
   const navigate = useNavigate();
+  const routerState = useRouterState();
+  const currentPath = routerState.location.pathname;
   const [searchValue, setSearchValue] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  // Scroll shadow / blur effect
+  useEffect(() => {
+    function onScroll() {
+      setScrolled(window.scrollY > 8);
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const isAuthenticated = !!identity;
   const principalShort = identity
@@ -116,7 +128,13 @@ export function Header({ isAdmin = false }: HeaderProps) {
   const closeNotif = useCallback(() => setNotifOpen(false), []);
 
   return (
-    <header className="sticky top-0 z-50 bg-card border-b border-border shadow-subtle">
+    <header
+      className={`sticky top-0 z-50 border-b border-border transition-all duration-300 ${
+        scrolled
+          ? "bg-card/90 backdrop-blur-md shadow-card"
+          : "bg-card shadow-subtle"
+      }`}
+    >
       <div className="max-w-screen-xl mx-auto px-4 h-16 flex items-center gap-4">
         {/* Mobile hamburger */}
         <MobileSidebar isAdmin={isAdmin} />
@@ -127,27 +145,34 @@ export function Header({ isAdmin = false }: HeaderProps) {
           className="flex items-center gap-2 shrink-0 transition-smooth hover:opacity-80"
           data-ocid="header-logo"
         >
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-            <BookOpen className="w-4.5 h-4.5 text-primary-foreground" />
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+            <BookOpen className="w-4 h-4 text-primary-foreground" />
           </div>
           <span className="font-display font-bold text-lg text-foreground hidden sm:block">
-            Notes<span className="text-accent">4</span>Study
+            Notes<span className="hero-gradient-text">4study</span>
           </span>
         </Link>
 
         {/* Nav links (desktop) */}
         <nav className="hidden lg:flex items-center gap-0.5 ml-2">
-          {NAV_LINKS.map(({ to, label, icon: Icon, ocid }) => (
-            <Link
-              key={to}
-              to={to}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-foreground/70 hover:text-primary hover:bg-primary/8 transition-smooth"
-              data-ocid={ocid}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {label}
-            </Link>
-          ))}
+          {NAV_LINKS.map(({ to, label, icon: Icon, ocid }) => {
+            const isActive = currentPath === to;
+            return (
+              <Link
+                key={to}
+                to={to}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-smooth ${
+                  isActive
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-foreground/70 hover:text-primary hover:bg-primary/8"
+                }`}
+                data-ocid={ocid}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Search */}

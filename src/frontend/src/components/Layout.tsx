@@ -3,6 +3,8 @@ import { ThemeProvider } from "next-themes";
 import { AIChatbot } from "./AIChatbot";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
+import { OfflineBanner } from "./OfflineBanner";
+import { PwaInstallBanner } from "./PwaInstallBanner";
 import { Sidebar } from "./Sidebar";
 
 interface LayoutProps {
@@ -19,6 +21,7 @@ export function Layout({
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
       <div className="min-h-screen flex flex-col bg-background">
+        <OfflineBanner />
         <Header isAdmin={isAdmin} />
 
         <div className="flex flex-1 max-w-screen-xl mx-auto w-full">
@@ -35,6 +38,7 @@ export function Layout({
         <Footer />
         <Toaster richColors position="top-right" />
         <AIChatbot />
+        <PwaInstallBanner />
       </div>
     </ThemeProvider>
   );

@@ -1,10 +1,5 @@
 import type { NotePublic, SellerReputationPublic } from "@/backend";
 import type { Backend } from "@/backend";
-
-// Extended actor type for new backend methods not yet in generated bindings
-type BackendWithVerification = Backend & {
-  isSellerVerified(userId: { toText: () => string }): Promise<boolean>;
-};
 import { EmptyState } from "@/components/EmptyState";
 import { NoteCard } from "@/components/NoteCard";
 import { Button } from "@/components/ui/button";
@@ -39,6 +34,8 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FlaskConical,
   GraduationCap,
   School,
@@ -48,9 +45,14 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 type SortOption = "newest" | "price-asc" | "price-desc" | "popular";
+type BackendWithVerification = Backend & {
+  isSellerVerified(userId: { toText: () => string }): Promise<boolean>;
+};
 
 const SORT_LABELS: Record<SortOption, string> = {
   newest: "Newest First",
@@ -59,15 +61,7 @@ const SORT_LABELS: Record<SortOption, string> = {
   popular: "Most Popular",
 };
 
-function sortNotes(notes: NotePublic[], sort: SortOption): NotePublic[] {
-  return [...notes].sort((a, b) => {
-    if (sort === "newest") return Number(b.createdAt - a.createdAt);
-    if (sort === "price-asc") return Number(a.price - b.price);
-    if (sort === "price-desc") return Number(b.price - a.price);
-    if (sort === "popular") return Number(b.salesCount - a.salesCount);
-    return 0;
-  });
-}
+const PAGE_SIZE = 20;
 
 // ─── Buyer Protection Banner ────────────────────────────────────────────────
 
@@ -120,6 +114,115 @@ function BuyerProtectionBanner() {
         </div>
       </div>
     </section>
+  );
+}
+
+// ─── Pagination Controls ─────────────────────────────────────────────────────
+
+interface PaginationControlsProps {
+  page: number;
+  totalPages: number;
+  totalCount: number;
+  onPageChange: (page: number) => void;
+  pageSize: number;
+}
+
+function PaginationControls({
+  page,
+  totalPages,
+  totalCount,
+  onPageChange,
+  pageSize,
+}: PaginationControlsProps) {
+  if (totalPages <= 1) return null;
+
+  const startItem = (page - 1) * pageSize + 1;
+  const endItem = Math.min(page * pageSize, totalCount);
+
+  // Generate page number buttons — show up to 5 around current
+  type PageEntry =
+    | { type: "page"; num: number }
+    | { type: "ellipsis"; id: string };
+  const pages: PageEntry[] = [];
+  if (totalPages <= 7) {
+    for (let i = 1; i <= totalPages; i++) pages.push({ type: "page", num: i });
+  } else {
+    pages.push({ type: "page", num: 1 });
+    if (page > 3) pages.push({ type: "ellipsis", id: "start" });
+    for (
+      let i = Math.max(2, page - 1);
+      i <= Math.min(totalPages - 1, page + 1);
+      i++
+    ) {
+      pages.push({ type: "page", num: i });
+    }
+    if (page < totalPages - 2) pages.push({ type: "ellipsis", id: "end" });
+    pages.push({ type: "page", num: totalPages });
+  }
+
+  return (
+    <div
+      className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-6 pt-5 border-t border-border"
+      data-ocid="pagination-controls"
+    >
+      <p className="text-sm text-muted-foreground order-2 sm:order-1">
+        Showing{" "}
+        <span className="font-semibold text-foreground">{startItem}</span>–
+        <span className="font-semibold text-foreground">{endItem}</span> of{" "}
+        <span className="font-semibold text-foreground">{totalCount}</span>{" "}
+        notes
+      </p>
+
+      <div className="flex items-center gap-1 order-1 sm:order-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 w-8 p-0"
+          onClick={() => onPageChange(page - 1)}
+          disabled={page <= 1}
+          aria-label="Previous page"
+          data-ocid="pagination-prev"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </Button>
+
+        {pages.map((entry) =>
+          entry.type === "ellipsis" ? (
+            <span
+              key={`ellipsis-${entry.id}`}
+              className="w-8 h-8 flex items-center justify-center text-sm text-muted-foreground"
+            >
+              …
+            </span>
+          ) : (
+            <Button
+              key={entry.num}
+              variant={entry.num === page ? "default" : "outline"}
+              size="sm"
+              className="h-8 w-8 p-0 text-xs"
+              onClick={() => onPageChange(entry.num)}
+              aria-label={`Page ${entry.num}`}
+              aria-current={entry.num === page ? "page" : undefined}
+              data-ocid={`pagination-page-${entry.num}`}
+            >
+              {entry.num}
+            </Button>
+          ),
+        )}
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 w-8 p-0"
+          onClick={() => onPageChange(page + 1)}
+          disabled={page >= totalPages}
+          aria-label="Next page"
+          data-ocid="pagination-next"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -316,7 +419,7 @@ function FilterPanel({
   );
 }
 
-// Quick-tab groups for horizontal scrolling
+// Quick-tab groups
 const QUICK_TABS = [
   { key: "all" as const, label: "All", icon: BookOpen },
   { key: "national" as const, label: "National Exams", icon: FlaskConical },
@@ -334,11 +437,80 @@ const QUICK_TAB_EXAMS: Record<string, ExamType[]> = {
   courses: [...EXAM_TYPE_GROUPS[4].types, ...EXAM_TYPE_GROUPS[5].types],
 };
 
+// ─── Memoized NoteCard wrapper ────────────────────────────────────────────────
+
+interface MemoNoteCardProps {
+  note: NotePublic;
+  sellerVerified: boolean;
+  sellerReputation: SellerReputationPublic | null;
+  onPreview: (noteId: bigint) => void;
+  "data-ocid"?: string;
+}
+
+const MemoNoteCard = memo(function MemoNoteCard({
+  note,
+  sellerVerified,
+  sellerReputation,
+  onPreview,
+  "data-ocid": dataOcid,
+}: MemoNoteCardProps) {
+  return (
+    <NoteCard
+      note={note}
+      sellerVerified={sellerVerified}
+      sellerReputation={sellerReputation}
+      onPreview={onPreview}
+      data-ocid={dataOcid}
+    />
+  );
+});
+
+// ─── Loading skeleton grid ────────────────────────────────────────────────────
+
+function NotesGridSkeleton() {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+      {(["sk1", "sk2", "sk3", "sk4", "sk5", "sk6", "sk7", "sk8"] as const).map(
+        (sk) => (
+          <div
+            key={sk}
+            className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-subtle animate-pulse"
+          >
+            <div className="flex gap-2">
+              <div className="h-5 w-16 rounded-full bg-muted" />
+              <div className="h-5 w-20 rounded-md bg-muted" />
+            </div>
+            <div className="h-4 w-4/5 rounded bg-muted" />
+            <div className="h-3 w-full rounded bg-muted" />
+            <div className="h-3 w-3/4 rounded bg-muted" />
+            <div className="flex items-center justify-between pt-3 border-t border-border/50">
+              <div className="h-6 w-12 rounded bg-muted" />
+              <div className="h-8 w-24 rounded-lg bg-muted" />
+            </div>
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
 export function MarketplacePage() {
   const { actor } = useBackend();
   const extActor = actor as BackendWithVerification | null;
   const navigate = useNavigate();
   const featuredStripRef = useRef<HTMLDivElement>(null);
+
+  // Read page from URL search params — fallback gracefully if search not in route schema
+  const searchParams =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search)
+      : new URLSearchParams();
+  const urlPage = Number(searchParams.get("page") ?? "1");
+  const [page, setPageState] = useState<number>(
+    Number.isFinite(urlPage) && urlPage >= 1 ? urlPage : 1,
+  );
 
   const [search, setSearch] = useState("");
   const [selectedExam, setSelectedExam] = useState<
@@ -351,6 +523,22 @@ export function MarketplacePage() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [featuredOnly, setFeaturedOnly] = useState(false);
 
+  // Sync page state → URL without full navigation
+  function setPage(p: number) {
+    setPageState(p);
+    const url = new URL(window.location.href);
+    url.searchParams.set("page", String(p));
+    window.history.pushState({}, "", url.toString());
+  }
+
+  // Reset to page 1 on any filter change
+  function resetPage() {
+    setPageState(1);
+    const url = new URL(window.location.href);
+    url.searchParams.set("page", "1");
+    window.history.pushState({}, "", url.toString());
+  }
+
   function handleSetExam(v: ExamType | "all" | "college") {
     if (v === "college") {
       void navigate({ to: "/college-notes" });
@@ -358,13 +546,101 @@ export function MarketplacePage() {
     }
     setSelectedExam(v);
     setActiveQuickTab("all");
+    resetPage();
   }
 
   function handleQuickTab(tab: string) {
     setActiveQuickTab(tab);
     setSelectedExam("all");
+    resetPage();
   }
 
+  // Paginated notes query
+  const {
+    data: notesResult,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: [
+      "notes-paginated",
+      selectedExam,
+      selectedSubjects,
+      activeQuickTab,
+      featuredOnly,
+      page,
+    ],
+    queryFn: async () => {
+      if (!actor) return { items: [], total: 0n, hasMore: false };
+      const examFilter =
+        selectedExam !== "all" && selectedExam !== "college"
+          ? (selectedExam as import("@/backend").ExamType)
+          : undefined;
+
+      const offset = BigInt((page - 1) * PAGE_SIZE);
+      const limit = BigInt(PAGE_SIZE);
+
+      return actor.listNotesPaginated(
+        {
+          examType: examFilter,
+          subject:
+            selectedSubjects.length === 1 ? selectedSubjects[0] : undefined,
+          featuredOnly: featuredOnly || undefined,
+        },
+        offset,
+        limit,
+      );
+    },
+    enabled: !!actor,
+    placeholderData: (prev) => prev,
+  });
+
+  const notes =
+    (notesResult as { items: NotePublic[]; total: bigint } | undefined)
+      ?.items ?? [];
+  const totalCount = Number(
+    (notesResult as { total: bigint } | undefined)?.total ?? 0n,
+  );
+
+  // Client-side filter (search + price + quick-tab) and sort on current page
+  const filteredNotes = useCallback(() => {
+    const q = search.toLowerCase();
+    const tabExams =
+      activeQuickTab !== "all" ? QUICK_TAB_EXAMS[activeQuickTab] : null;
+
+    const filtered = notes.filter((note) => {
+      if (
+        q &&
+        !note.title.toLowerCase().includes(q) &&
+        !note.subject.toLowerCase().includes(q)
+      )
+        return false;
+      const price = Number(note.price);
+      if (price < priceRange[0] * 100 || price > priceRange[1] * 100)
+        return false;
+      if (
+        selectedSubjects.length > 0 &&
+        !selectedSubjects.includes(note.subject)
+      )
+        return false;
+      if (tabExams && !tabExams.includes(note.examType)) return false;
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "newest") return Number(b.createdAt - a.createdAt);
+      if (sortBy === "price-asc") return Number(a.price - b.price);
+      if (sortBy === "price-desc") return Number(b.price - a.price);
+      if (sortBy === "popular") return Number(b.salesCount - a.salesCount);
+      return 0;
+    });
+  }, [notes, search, priceRange, selectedSubjects, sortBy, activeQuickTab]);
+
+  const results = filteredNotes();
+
+  // Compute pagination
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+
+  // Featured notes strip
   const { data: featuredNotes = [], isLoading: featuredLoading } = useQuery({
     queryKey: ["featured-notes"],
     queryFn: async () => {
@@ -374,42 +650,14 @@ export function MarketplacePage() {
     enabled: !!actor,
   });
 
-  const {
-    data: notes,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: [
-      "notes",
-      selectedExam,
-      selectedSubjects,
-      activeQuickTab,
-      featuredOnly,
-    ],
-    queryFn: async () => {
-      if (!actor) return [];
-      const examFilter =
-        selectedExam !== "all" && selectedExam !== "college"
-          ? (selectedExam as import("@/backend").ExamType)
-          : undefined;
-      return actor.listNotes({
-        examType: examFilter,
-        subject:
-          selectedSubjects.length === 1 ? selectedSubjects[0] : undefined,
-        featuredOnly: featuredOnly || undefined,
-      });
-    },
-    enabled: !!actor,
-  });
-
-  // Fetch verified sellers once and cache in a map
+  // Verified sellers map
   const { data: verifiedSellersMap = {} } = useQuery<Record<string, boolean>>({
     queryKey: [
       "verified-sellers-map",
-      notes?.map((n) => n.sellerId.toText()).join(","),
+      notes.map((n) => n.sellerId.toText()).join(","),
     ],
     queryFn: async () => {
-      if (!extActor || !notes?.length) return {};
+      if (!extActor || !notes.length) return {};
       const uniqueSellers = [...new Set(notes.map((n) => n.sellerId.toText()))];
       const results = await Promise.all(
         uniqueSellers.map(async (sellerText) => {
@@ -425,22 +673,22 @@ export function MarketplacePage() {
       );
       return Object.fromEntries(results);
     },
-    enabled: !!extActor && !!notes?.length,
+    enabled: !!extActor && !!notes.length,
     staleTime: 60_000,
   });
 
-  // Fetch seller reputations for all notes
+  // Seller reputations map
   const { data: sellerReputationsMap = {} } = useQuery<
     Record<string, SellerReputationPublic>
   >({
     queryKey: [
       "seller-reputations-map",
-      notes?.map((n) => n.sellerId.toText()).join(","),
+      notes.map((n) => n.sellerId.toText()).join(","),
     ],
     queryFn: async () => {
-      if (!actor || !notes?.length) return {};
+      if (!actor || !notes.length) return {};
       const uniqueSellers = [...new Set(notes.map((n) => n.sellerId.toText()))];
-      const results = await Promise.all(
+      const reps = await Promise.all(
         uniqueSellers.map(async (sellerText) => {
           try {
             const note = notes.find((n) => n.sellerId.toText() === sellerText);
@@ -452,42 +700,14 @@ export function MarketplacePage() {
           }
         }),
       );
-      const valid = results.filter(
+      const valid = reps.filter(
         (r): r is [string, SellerReputationPublic] => r !== null,
       );
       return Object.fromEntries(valid);
     },
-    enabled: !!actor && !!notes?.length,
+    enabled: !!actor && !!notes.length,
     staleTime: 60_000,
   });
-
-  const filteredNotes = useCallback(() => {
-    if (!notes) return [];
-    const q = search.toLowerCase();
-    const tabExams =
-      activeQuickTab !== "all" ? QUICK_TAB_EXAMS[activeQuickTab] : null;
-
-    const filtered = notes.filter((note) => {
-      if (
-        q &&
-        !note.title.toLowerCase().includes(q) &&
-        !note.subject.toLowerCase().includes(q)
-      )
-        return false;
-      const price = Number(note.price);
-      if (price < priceRange[0] || price > priceRange[1]) return false;
-      if (
-        selectedSubjects.length > 0 &&
-        !selectedSubjects.includes(note.subject)
-      )
-        return false;
-      if (tabExams && !tabExams.includes(note.examType)) return false;
-      return true;
-    });
-    return sortNotes(filtered, sortBy);
-  }, [notes, search, priceRange, selectedSubjects, sortBy, activeQuickTab]);
-
-  const results = filteredNotes();
 
   const toggleSubject = useCallback((subject: string) => {
     setSelectedSubjects((prev) =>
@@ -495,6 +715,10 @@ export function MarketplacePage() {
         ? prev.filter((s) => s !== subject)
         : [...prev, subject],
     );
+    setPageState(1);
+    const url = new URL(window.location.href);
+    url.searchParams.set("page", "1");
+    window.history.pushState({}, "", url.toString());
   }, []);
 
   function clearFilters() {
@@ -505,6 +729,7 @@ export function MarketplacePage() {
     setPriceRange([9, 79]);
     setSortBy("newest");
     setFeaturedOnly(false);
+    resetPage();
   }
 
   const hasFilters =
@@ -516,6 +741,27 @@ export function MarketplacePage() {
     priceRange[1] !== 79 ||
     featuredOnly;
 
+  // Handle preview button: call startNotePreview then navigate
+  const handlePreview = useCallback(
+    async (noteId: bigint) => {
+      if (!actor) {
+        void navigate({ to: "/login" });
+        return;
+      }
+      try {
+        await actor.startNotePreview(noteId);
+      } catch {
+        // Preview may already be active — proceed anyway
+      }
+      void navigate({
+        to: "/viewer/$id",
+        params: { id: noteId.toString() },
+        search: { preview: "true" },
+      });
+    },
+    [actor, navigate],
+  );
+
   return (
     <div className="flex min-h-full">
       {/* Sidebar filters — desktop */}
@@ -526,9 +772,15 @@ export function MarketplacePage() {
           selectedSubjects={selectedSubjects}
           toggleSubject={toggleSubject}
           priceRange={priceRange}
-          setPriceRange={setPriceRange}
+          setPriceRange={(v) => {
+            setPriceRange(v);
+            resetPage();
+          }}
           featuredOnly={featuredOnly}
-          setFeaturedOnly={setFeaturedOnly}
+          setFeaturedOnly={(v) => {
+            setFeaturedOnly(v);
+            resetPage();
+          }}
           hasFilters={hasFilters}
           clearFilters={clearFilters}
         />
@@ -553,6 +805,39 @@ export function MarketplacePage() {
         {/* Buyer Protection Banner */}
         <BuyerProtectionBanner />
 
+        {/* Quick Exam Filter Chips */}
+        <div
+          className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-none"
+          data-ocid="marketplace-exam-chips"
+          aria-label="Filter by exam type"
+        >
+          {[
+            { label: "JEE", exam: "JEE" as ExamType, emoji: "⚡" },
+            { label: "NEET", exam: "NEET" as ExamType, emoji: "🩺" },
+            { label: "UPSC", exam: "UPSC" as ExamType, emoji: "🏛️" },
+            { label: "GATE", exam: "GATE" as ExamType, emoji: "🔬" },
+            { label: "SSC", exam: "SSC" as ExamType, emoji: "📋" },
+            { label: "Banking", exam: "Banking" as ExamType, emoji: "🏦" },
+            { label: "CAT", exam: "CAT" as ExamType, emoji: "💼" },
+            { label: "Boards", exam: "Boards" as ExamType, emoji: "📚" },
+          ].map(({ label, exam, emoji }) => (
+            <button
+              key={exam}
+              type="button"
+              onClick={() => handleSetExam(exam)}
+              data-ocid={`exam-chip-${exam.toLowerCase()}`}
+              className={`flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition-smooth whitespace-nowrap ${
+                selectedExam === exam
+                  ? "bg-primary text-primary-foreground border-primary shadow-subtle"
+                  : "bg-card text-foreground/70 border-border hover:bg-primary/8 hover:text-primary hover:border-primary/30"
+              }`}
+            >
+              <span aria-hidden="true">{emoji}</span>
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Featured Notes Strip */}
         {!featuredLoading && featuredNotes.length > 0 && (
           <div className="mb-6" data-ocid="featured-notes-strip">
@@ -574,7 +859,7 @@ export function MarketplacePage() {
                   key={note.id.toString()}
                   className="min-w-[220px] max-w-[220px] shrink-0"
                 >
-                  <NoteCard
+                  <MemoNoteCard
                     note={note}
                     sellerVerified={
                       verifiedSellersMap[note.sellerId.toText()] === true
@@ -582,6 +867,7 @@ export function MarketplacePage() {
                     sellerReputation={
                       sellerReputationsMap[note.sellerId.toText()] ?? null
                     }
+                    onPreview={handlePreview}
                     data-ocid={`featured-note-${note.id}`}
                   />
                 </div>
@@ -614,7 +900,10 @@ export function MarketplacePage() {
           {/* Featured quick tab */}
           <button
             type="button"
-            onClick={() => setFeaturedOnly(!featuredOnly)}
+            onClick={() => {
+              setFeaturedOnly(!featuredOnly);
+              resetPage();
+            }}
             data-ocid="marketplace-tab-featured"
             className={`flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition-smooth whitespace-nowrap ${
               featuredOnly
@@ -673,19 +962,25 @@ export function MarketplacePage() {
 
         {/* Search + sort + mobile filter */}
         <div className="flex items-center gap-2 mb-4 flex-wrap">
-          <div className="relative flex-1 min-w-[200px] max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+          <div className="relative flex-1 min-w-[200px] max-w-xl">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-muted-foreground pointer-events-none" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by title or subject..."
-              className="pl-9 h-9"
+              onChange={(e) => {
+                setSearch(e.target.value);
+                resetPage();
+              }}
+              placeholder="Search notes by exam, subject, or topic..."
+              className="pl-10 h-10 text-sm bg-background border-input focus:border-primary focus:ring-primary/20"
               data-ocid="marketplace-search"
             />
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={() => {
+                  setSearch("");
+                  resetPage();
+                }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label="Clear search"
               >
@@ -696,7 +991,10 @@ export function MarketplacePage() {
 
           <Select
             value={sortBy}
-            onValueChange={(v) => setSortBy(v as SortOption)}
+            onValueChange={(v) => {
+              setSortBy(v as SortOption);
+              resetPage();
+            }}
           >
             <SelectTrigger
               className="w-44 h-9 text-sm"
@@ -741,9 +1039,15 @@ export function MarketplacePage() {
                 selectedSubjects={selectedSubjects}
                 toggleSubject={toggleSubject}
                 priceRange={priceRange}
-                setPriceRange={setPriceRange}
+                setPriceRange={(v) => {
+                  setPriceRange(v);
+                  resetPage();
+                }}
                 featuredOnly={featuredOnly}
-                setFeaturedOnly={setFeaturedOnly}
+                setFeaturedOnly={(v) => {
+                  setFeaturedOnly(v);
+                  resetPage();
+                }}
                 hasFilters={hasFilters}
                 clearFilters={clearFilters}
               />
@@ -762,15 +1066,24 @@ export function MarketplacePage() {
 
         {/* Results count bar */}
         <div className="flex items-center justify-between mb-4">
-          <p className="text-sm text-muted-foreground">
+          <p
+            className="text-sm text-muted-foreground"
+            data-ocid="results-count"
+          >
             {isLoading ? (
               <span className="animate-pulse">Loading notes…</span>
             ) : (
               <>
                 <span className="font-semibold text-foreground">
-                  {results.length}
+                  {totalCount}
                 </span>{" "}
                 notes found
+                {totalCount > 0 && (
+                  <span className="ml-2 text-xs">
+                    · Showing {Math.min((page - 1) * PAGE_SIZE + 1, totalCount)}
+                    –{Math.min(page * PAGE_SIZE, totalCount)}
+                  </span>
+                )}
               </>
             )}
           </p>
@@ -789,28 +1102,7 @@ export function MarketplacePage() {
 
         {/* Notes grid */}
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
-            {(
-              ["sk1", "sk2", "sk3", "sk4", "sk5", "sk6", "sk7", "sk8"] as const
-            ).map((sk) => (
-              <div
-                key={sk}
-                className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-subtle animate-pulse"
-              >
-                <div className="flex gap-2">
-                  <div className="h-5 w-16 rounded-full bg-muted" />
-                  <div className="h-5 w-20 rounded-md bg-muted" />
-                </div>
-                <div className="h-4 w-4/5 rounded bg-muted" />
-                <div className="h-3 w-full rounded bg-muted" />
-                <div className="h-3 w-3/4 rounded bg-muted" />
-                <div className="flex items-center justify-between pt-3 border-t border-border/50">
-                  <div className="h-6 w-12 rounded bg-muted" />
-                  <div className="h-8 w-24 rounded-lg bg-muted" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <NotesGridSkeleton />
         ) : error ? (
           <EmptyState
             variant="error"
@@ -824,24 +1116,36 @@ export function MarketplacePage() {
             data-ocid="marketplace-empty"
           />
         ) : (
-          <div
-            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4"
-            data-ocid="marketplace-grid"
-          >
-            {results.map((note) => (
-              <NoteCard
-                key={note.id.toString()}
-                note={note}
-                sellerVerified={
-                  verifiedSellersMap[note.sellerId.toText()] === true
-                }
-                sellerReputation={
-                  sellerReputationsMap[note.sellerId.toText()] ?? null
-                }
-                data-ocid={`marketplace-note-${note.id}`}
-              />
-            ))}
-          </div>
+          <>
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4"
+              data-ocid="marketplace-grid"
+            >
+              {results.map((note) => (
+                <MemoNoteCard
+                  key={note.id.toString()}
+                  note={note}
+                  sellerVerified={
+                    verifiedSellersMap[note.sellerId.toText()] === true
+                  }
+                  sellerReputation={
+                    sellerReputationsMap[note.sellerId.toText()] ?? null
+                  }
+                  onPreview={handlePreview}
+                  data-ocid={`marketplace-note-${note.id}`}
+                />
+              ))}
+            </div>
+
+            {/* Pagination */}
+            <PaginationControls
+              page={page}
+              totalPages={totalPages}
+              totalCount={totalCount}
+              onPageChange={setPage}
+              pageSize={PAGE_SIZE}
+            />
+          </>
         )}
       </div>
     </div>

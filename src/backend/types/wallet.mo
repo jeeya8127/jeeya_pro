@@ -10,6 +10,7 @@ module {
     #Earning;
     #ReferralBonus;
     #FeaturedListing;  // seller pays to feature their note
+    #RazorpayTopUp;    // wallet top-up via Razorpay INR payment
   };
 
   public type WalletTransaction = {

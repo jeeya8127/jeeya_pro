@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#3B5BDB;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7C3AED;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="shine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:0.12" />
+      <stop offset="100%" style="stop-color:#ffffff;stop-opacity:0" />
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <!-- Shine overlay -->
+  <rect width="512" height="256" rx="96" fill="url(#shine)" />
+  <!-- Book shape -->
+  <rect x="120" y="148" width="272" height="216" rx="12" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="3" />
+  <line x1="256" y1="148" x2="256" y2="364" stroke="rgba(255,255,255,0.3)" stroke-width="4" />
+  <!-- N4S Text -->
+  <text x="256" y="285" font-family="'Segoe UI', Arial, sans-serif" font-weight="800" font-size="108" fill="white" text-anchor="middle" dominant-baseline="middle" letter-spacing="-2">N4S</text>
+  <!-- Subtitle -->
+  <text x="256" y="390" font-family="'Segoe UI', Arial, sans-serif" font-weight="600" font-size="28" fill="rgba(255,255,255,0.7)" text-anchor="middle">notes4study</text>
+</svg>

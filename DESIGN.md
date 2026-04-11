@@ -2,15 +2,15 @@
 
 ## Direction
 
-Notes4study — premium education marketplace for buying/selling study notes at ₹9–₹99 with trustworthy, professional UI optimized for light/dark modes.
+Notes4study — premium education marketplace PWA for buying/selling study notes at ₹9–₹79 with trustworthy, professional UI optimized for light/dark modes. Installable on all browsers: Firefox, Chrome, Safari, Edge. Progressive enhancement for offline access.
 
 ## Tone
 
-Refined minimalism with educational warmth — inspired by high-end SaaS (Linear, Stripe) prioritizing trust, clarity, and accessible learning.
+Refined minimalism with educational warmth — inspired by high-end SaaS (Linear, Stripe) prioritizing trust, clarity, and accessible learning. Modern, confident, zero generic AI aesthetics.
 
 ## Differentiation
 
-Spacious card-based editorial layout with sparingly-used orange accent for CTAs; trust signals (seller badges, ratings, verified checkmarks) embedded in every subject card.
+Spacious card-based editorial layout with sparingly-used orange accent for CTAs; hero section features gradient-text headlines with animated accent line; trust signals (seller badges, ratings, verified checkmarks) embedded in every subject card. PWA-first design enables seamless installation across all browsers including Firefox.
 
 ## Color Palette
 
@@ -26,13 +26,13 @@ Spacious card-based editorial layout with sparingly-used orange accent for CTAs;
 
 ## Typography
 
-- Display: Space Grotesk — modern, technical, clean geometry for headings and hero text
-- Body: Satoshi — warm, approachable, friendly readability for paragraphs and labels
-- Scale: hero `text-5xl md:text-7xl font-bold`, h2 `text-3xl md:text-5xl font-bold`, label `text-sm font-semibold uppercase tracking-widest`, body `text-base md:text-lg`
+Display: Space Grotesk — modern, technical, clean geometry for headings and hero text. Hero sizes `text-6xl md:text-7xl lg:text-8xl` with bold weight and tight letter-spacing.
+Body: Satoshi — warm, approachable, friendly readability for paragraphs and labels. Scale: h2 `text-3xl md:text-5xl`, label `text-sm font-semibold uppercase tracking-widest`, body `text-base md:text-lg`.
+Mono: JetBrains Mono — for code, timers, and technical data display.
 
 ## Elevation & Depth
 
-Subtle layered shadows (shadow-subtle 4px, shadow-card 12px, shadow-elevated 24px) create gentle surface hierarchy; card-based grid with consistent 8px border-radius; spacious padding creates breathing room.
+Subtle layered shadows: shadow-subtle (4px), shadow-card (12px), shadow-elevated (24px), shadow-hero (40px). Card-based grid with consistent 8px border-radius; spacious padding creates breathing room. Floating blur orbs in primary/secondary/accent colors add depth without distraction.
 
 ## Structural Zones
 
@@ -54,20 +54,15 @@ Section gaps 3rem (desktop)/2rem (mobile); content grouping via card grid with 1
 
 ## Motion
 
-- Entrance: fade-in 300ms on page load, staggered card animations
-- Hover: button scale 1.02 + shadow-elevated, card lift + shadow-card
-- Decorative: none; focus on functional micro-interactions
+Entrance: fade-in (300ms) + staggered card animations (0.1s delay increments) on page load. Hero text animates with scale-in from 0.95. Hover: button scale 1.02 + shadow-elevated, card lift (-4px) + shadow-hero. Decorative: float-slow (6s) for floating elements, glow-pulse (2s) for trust badges, spin-slow (8s) for loading states. All transitions use cubic-bezier(0.4, 0, 0.2, 1) for smooth feel.
 
 ## Constraints
 
-- No purple gradients or generic AI aesthetics; commitment to trust-driven color palette
-- Orange accent used sparingly (CTAs, highlights) — never dominant
-- Fully responsive: mobile-first design, cards stack 1-2-3 columns by breakpoint
-- Dark mode maintains same semantic token hierarchy with adjusted lightness/chroma
+No purple gradients or generic AI aesthetics; commitment to trust-driven color palette. Orange accent used sparingly (CTAs, highlights) — never dominant. Fully responsive: mobile-first design, cards stack 1-2-3 columns by breakpoint. Dark mode maintains same semantic token hierarchy with adjusted lightness/chroma. PWA-ready: manifest.json, service worker, meta tags for all browsers (Firefox, Chrome, Safari, Edge). Accessible: WCAG AA contrast, focus rings on all interactive elements, keyboard navigation throughout.
 
 ## Signature Detail
 
-Orange accent sparingly placed on high-trust CTAs (Buy Now, Verify Seller) signals reliability and action — distinctive within education SaaS category without overwhelming the interface.
+Orange accent sparingly placed on high-trust CTAs (Buy Now, Verify Seller) signals reliability and action — distinctive within education SaaS category. Gradient-text hero headlines with animated accent line create memorable first impression. Hero blur orbs add subtle depth without distraction. Trust badge pulse animation draws attention to seller verification. PWA install button positioned in header enables one-click app installation across all browsers.
 
 ## New Component Patterns (Wallet, Admin, Ratings, Legal)
 
@@ -88,3 +83,85 @@ Orange accent sparingly placed on high-trust CTAs (Buy Now, Verify Seller) signa
 | button-accent-sm   | Small orange CTA for quick actions             |
 | legal-section      | Prose typography for policy pages             |
 | rupee-symbol       | Inline ₹ currency symbol styling              |
+
+## Trust Badge System
+
+| Badge Type | Color | OKLCH | Usage |
+|-----------|-------|-------|-------|
+| Trusted Seller | Gold/Orange | 0.62 0.19 50 | Premium, high-reputation sellers |
+| Verified Seller | Green | 0.55 0.16 150 | KYC-verified sellers |
+| New Seller | Gray | 0.6 0.02 260 | First-time sellers (emerging trust) |
+
+Badges include optional tooltip (`.badge-tooltip`) on hover with border and shadow-elevated.
+
+## Countdown Timer Component
+
+- **Normal state**: Orange circular badge (48×48px), bold mono MM:SS format
+- **Warning state** (<60s): Red destructive color with pulse animation
+- Classes: `.timer-badge`, `.timer-badge-warning`, `.timer-text`
+
+## Dispute Timeline Component
+
+Vertical timeline with semantic status nodes and date labels:
+
+| Status | Color | OKLCH | Indicator |
+|--------|-------|-------|-----------|
+| Open | Blue | 0.45 0.18 265 | Primary dispute ongoing |
+| Resolved | Green | 0.55 0.16 150 | Issue closed/refunded |
+| Rejected | Red | 0.55 0.22 25 | Dispute dismissed |
+
+Classes: `.timeline-container`, `.timeline-item`, `.timeline-node-*`, `.timeline-line`, `.timeline-date`, `.timeline-status`
+
+## Razorpay Checkout Modal
+
+Modal styling for payment gateway integration:
+
+- Card-elevated shadow with modal backdrop fade
+- Form groups with semantic inputs and buttons
+- Primary CTA (Pay Now), secondary cancel button
+- Classes: `.razorpay-modal`, `.razorpay-modal-content`, `.razorpay-button-pay`, `.razorpay-button-cancel`
+
+## Pagination Controls
+
+Button-based pagination with semantic states:
+
+- **Active**: Primary background, white text
+- **Inactive**: Muted background
+- **Navigation (prev/next)**: Outlined style with hover lift
+- Classes: `.pagination-container`, `.pagination-button`, `.pagination-button-active`, `.pagination-button-nav`
+
+## AI Quality Score Indicator
+
+Badge displaying 0–100 score with dynamic color gradient:
+
+| Score Range | Color | OKLCH | Semantic |
+|-------------|-------|-------|----------|
+| 0–30 | Red | 0.55 0.22 25 | Low quality |
+| 30–60 | Orange | 0.65 0.2 40 | Medium quality |
+| 60–100 | Green | 0.55 0.16 150 | High quality |
+
+## Progressive Web App (PWA) Support
+
+**Manifest**: `/manifest.json` defines app name, icons, theme colors, start URL, display mode (standalone), and keyboard shortcuts for Marketplace and Wallet.
+
+**Service Worker**: `/sw.js` handles offline caching, app shell, and network requests. Registered in `index.html` via `navigator.serviceWorker.register()`.
+
+**Meta Tags**: viewport-fit=cover for notched devices, apple-mobile-web-app-capable, theme-color, apple-touch-icon links.
+
+**Install Prompts**: Header shows PWA install button for Firefox, Chrome, Edge, Safari. Users can install as native app on mobile or desktop.
+
+**Browser Support**: Chrome 51+, Firefox 55+, Safari 11.1+, Edge 79+. Graceful fallback for older browsers.
+
+## Error Handling & Accessibility
+
+**React 19 Patterns**: Error boundaries catch component errors without crashing app. Boundary fallback UI shows friendly error message with retry action.
+
+**Form Validation**: Real-time validation with clear error messages inline. Focus restoration on error. ARIA labels on all inputs.
+
+**Focus Management**: Tab order follows visual hierarchy. Focus rings visible on all interactive elements with 2px ring in primary color and 2px offset.
+
+**Loading States**: Skeleton screens match card dimensions. Spinner animation (spin-slow) with aria-busy. Toast notifications for async operations.
+
+**Color Contrast**: All text meets WCAG AA (4.5:1 for body, 3:1 for large text). Dark mode adjusts lightness for equal contrast.
+
+16×16px circular badge with border, percentage text in mono bold. Classes: `.score-badge`, `.score-low`, `.score-mid`, `.score-high`, `.score-container`

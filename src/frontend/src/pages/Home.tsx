@@ -36,7 +36,7 @@ import { useEffect, useRef, useState } from "react";
 const TRUST_BADGES = [
   {
     icon: Users,
-    value: "10,000+",
+    value: "50,000+",
     label: "Students",
     sub: "Active learners",
     color: "text-primary",
@@ -44,7 +44,7 @@ const TRUST_BADGES = [
   },
   {
     icon: BookOpen,
-    value: "5,000+",
+    value: "10,000+",
     label: "Notes",
     sub: "Ready to study",
     color: "text-secondary",
@@ -52,8 +52,8 @@ const TRUST_BADGES = [
   },
   {
     icon: ShieldCheck,
-    value: "Verified",
-    label: "Sellers",
+    value: "500+",
+    label: "Verified Sellers",
     sub: "Quality assured",
     color: "text-accent",
     bg: "bg-accent/10",
@@ -120,8 +120,8 @@ const HOW_IT_WORKS = [
 ];
 
 const ANIMATED_STATS = [
-  { value: "10,000+", label: "Students", icon: Users },
-  { value: "5,000+", label: "Notes", icon: BookOpen },
+  { value: "50,000+", label: "Students", icon: Users },
+  { value: "10,000+", label: "Notes", icon: BookOpen },
   { value: "₹1 Cr+", label: "Earned by Sellers", icon: IndianRupee },
   { value: "4.8★", label: "Average Rating", icon: Star },
 ];
@@ -630,7 +630,9 @@ function MockNoteCard({
           <div className="w-6 h-6 rounded-full bg-primary/15 flex items-center justify-center">
             <BookOpen className="w-3 h-3 text-primary" />
           </div>
-          <span className="text-xs text-muted-foreground">{seller}</span>
+          <span className="text-xs text-blue-600 dark:text-blue-400">
+            {seller}
+          </span>
           <span className="text-xs text-muted-foreground ml-auto">
             {sales} sold
           </span>
@@ -856,9 +858,9 @@ export function HomePage() {
               </h1>
 
               <p className="text-lg text-white/80 mb-8 leading-relaxed max-w-xl">
-                Buy and sell high-quality study notes for every exam, course and
-                college. Trusted by{" "}
-                <strong className="text-white">10,000+ students</strong>.
+                Buy, sell, and access study notes for every exam, course, and
+                college in India. Trusted by{" "}
+                <strong className="text-white">50,000+ students</strong>.
                 Starting at just ₹9.
               </p>
 
@@ -868,7 +870,7 @@ export function HomePage() {
                     size="lg"
                     className="bg-white text-primary hover:bg-white/90 font-bold shadow-elevated px-7 h-12 transition-smooth"
                   >
-                    Start Browsing Notes <ArrowRight className="w-4 h-4 ml-2" />
+                    Browse Notes <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </Link>
                 <Link to="/register" data-ocid="hero-sell-cta">
@@ -880,6 +882,29 @@ export function HomePage() {
                     Sell Your Notes
                   </Button>
                 </Link>
+              </div>
+
+              {/* Stats row */}
+              <div
+                className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6"
+                data-ocid="hero-stats-row"
+              >
+                {[
+                  { value: "50,000+", label: "Students" },
+                  { value: "10,000+", label: "Notes" },
+                  { value: "₹9", label: "Starting Price" },
+                  { value: "500+", label: "Verified Sellers" },
+                ].map((s) => (
+                  <div
+                    key={s.label}
+                    className="flex flex-col items-center text-center px-3 py-2 rounded-xl bg-white/10 border border-white/15 backdrop-blur-sm"
+                  >
+                    <span className="text-base font-display font-black text-white leading-tight">
+                      {s.value}
+                    </span>
+                    <span className="text-xs text-white/70">{s.label}</span>
+                  </div>
+                ))}
               </div>
 
               {/* Trust mini-row */}
@@ -1350,7 +1375,7 @@ export function HomePage() {
           <AnimatedSection>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-white text-xs font-semibold mb-6">
               <Zap className="w-3.5 h-3.5 text-yellow-300" />
-              Join 10,000+ students today
+              Join 50,000+ students today
             </div>
             <h2 className="text-3xl md:text-4xl font-display font-black text-white mb-4 leading-tight">
               Ready to Study Smarter?

@@ -122,11 +122,19 @@ mixin (
     WalletLib.getWithdrawalRequestsByUser(walletState, caller);
   };
 
-  public query ({ caller }) func getTransactionHistory() : async [WalletTypes.WalletTransaction] {
+  public query ({ caller }) func getTransactionHistory(offset : ?Nat, limit : ?Nat) : async {
+    items : [WalletTypes.WalletTransaction];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
     if (not AccessControl.hasPermission(accessControlState, caller, #user)) {
       Runtime.trap("Unauthorized: Must be logged in to view transactions");
     };
-    WalletLib.getTransactionHistory(walletState, caller);
+    let off = switch (offset) { case null 0; case (?o) o };
+    let lim = switch (limit) { case null 20; case (?l) l };
+    WalletLib.getTransactionHistoryPaginated(walletState, caller, off, lim);
   };
 
   public query ({ caller }) func getEarningTransactions() : async [WalletTypes.WalletTransaction] {

@@ -94,9 +94,16 @@ type TxType =
    Earning;
    FeaturedListing;
    Purchase;
+   RazorpayTopUp;
    ReferralBonus;
    TopUp;
    Withdrawal;
+ };
+type TrustBadge = 
+ variant {
+   newSeller;
+   trusted;
+   verified;
  };
 type TransformationOutput = 
  record {
@@ -138,9 +145,12 @@ type SellerReputationPublic =
    disputeCount: nat;
    hasWarning: bool;
    lastCalculated: Timestamp;
+   salesCount: nat;
    sellerId: UserId;
    successfulDisputeCount: nat;
    totalRatings: nat;
+   trustBadge: TrustBadge;
+   trustScore: nat;
  };
 type ResolveDisputeInput = 
  record {
@@ -160,6 +170,29 @@ type ReferralStats =
    referralCode: text;
    totalBonusEarned: nat;
    totalReferrals: nat;
+ };
+type RazorpayOrderStatus = 
+ variant {
+   attempted;
+   created;
+   failed;
+   paid;
+ };
+type RazorpayOrderPublic = 
+ record {
+   amount: nat;
+   buyerId: UserId;
+   createdAt: Timestamp;
+   currency: text;
+   noteId: NoteId;
+   orderId: text;
+   status: RazorpayOrderStatus;
+ };
+type RazorpayConfig = 
+ record {
+   keyId: text;
+   keySecret: text;
+   webhookSecret: text;
  };
 type RatingPublic = 
  record {
@@ -204,6 +237,11 @@ type PayoutStatus =
    failed;
    pending;
    processing;
+ };
+type PaginationInput = 
+ record {
+   limit: nat;
+   offset: nat;
  };
 type NotifType = 
  variant {
@@ -259,6 +297,14 @@ type NotePublic =
    subject: text;
    title: text;
  };
+type NotePreviewSession = 
+ record {
+   expiresAt: Timestamp;
+   isExpired: bool;
+   noteId: NoteId;
+   startedAt: Timestamp;
+   userId: UserId;
+ };
 type NoteId = nat;
 type NoteFilter = 
  record {
@@ -268,6 +314,7 @@ type NoteFilter =
    featuredOnly: opt bool;
    maxPrice: opt nat;
    minPrice: opt nat;
+   pagination: opt PaginationInput;
    subject: opt text;
  };
 type NoteApprovalStatus = 
@@ -545,6 +592,17 @@ type AdminStats =
    totalSales: nat;
    totalUsers: nat;
  };
+type AIVerificationResult = 
+ record {
+   checkedAt: Timestamp;
+   confidence: nat;
+   flags: vec text;
+   noteId: NoteId;
+   passed: bool;
+   qualityScore: nat;
+   relevanceScore: nat;
+   warningIssued: bool;
+ };
 service : {
   _immutableObjectStorageBlobsAreLive: (hashes: vec blob) -> (vec bool) query;
   _immutableObjectStorageBlobsToDelete: () -> (vec blob) query;
@@ -562,7 +620,14 @@ service : {
                                            });
   adminCreateFraudAlert: (sellerId: UserId, reason: text, disputeCount:
    nat) -> (FraudAlertPublic);
-  adminListAllDisputes: () -> (vec DisputePublic) query;
+  adminListAllDisputes: (offset: nat, limit: nat) ->
+   (record {
+      hasMore: bool;
+      items: vec DisputePublic;
+      limit: nat;
+      offset: nat;
+      total: nat;
+    }) query;
   adminListFraudAlerts: (resolvedOnly: opt bool) ->
    (vec FraudAlertPublic) query;
   adminResolveDispute: (input: ResolveDisputeInput) -> (bool);
@@ -608,6 +673,7 @@ service : {
       ok: vec NotePublic;
     });
   createRating: (input: CreateRatingInput) -> (RatingPublic);
+  createRazorpayOrder: (noteId: NoteId) -> (RazorpayOrderPublic);
   createWalletTopUpSession: (amount: nat) ->
    (variant {
       err: text;
@@ -627,19 +693,35 @@ service : {
                                         ok: NotePublic;
                                       });
   flagNote: (input: FlagNoteInput) -> (FlagReportPublic);
+  getAIVerificationResult: (noteId: NoteId) ->
+   (opt AIVerificationResult) query;
   getAdminStats: () -> (AdminStats) query;
   getAllWithdrawals: () -> (vec WithdrawalRequest) query;
   getAverageRating: (noteId: NoteId) -> (opt nat) query;
   getCallerUserRole: () -> (UserRole) query;
   getColleges: () -> (vec text) query;
   getCommissionRecords: () -> (vec CommissionRecord) query;
-  getDisputesAgainstMe: () -> (vec DisputePublic) query;
+  getDisputesAgainstMe: (offset: nat, limit: nat) ->
+   (record {
+      hasMore: bool;
+      items: vec DisputePublic;
+      limit: nat;
+      offset: nat;
+      total: nat;
+    }) query;
   getEarningTransactions: () -> (vec WalletTransaction) query;
   getEarnings: () -> (nat) query;
   getExamTypeLabels: () -> (vec ExamTypeLabel) query;
   getFeaturedNotes: () -> (vec NotePublic) query;
   getFlagReports: () -> (vec FlagReportPublic) query;
-  getMyDisputes: () -> (vec DisputePublic) query;
+  getMyDisputes: (offset: nat, limit: nat) ->
+   (record {
+      hasMore: bool;
+      items: vec DisputePublic;
+      limit: nat;
+      offset: nat;
+      total: nat;
+    }) query;
   getMyEarningsTrend: (numWeeks: nat) -> (EarningsTrend);
   getMyNotifications: () -> (vec NotifPublic) query;
   getMyPurchases: () -> (vec Purchase) query;
@@ -648,6 +730,7 @@ service : {
   getMyWallet: () -> (WalletPublic) query;
   getMyWithdrawalRequests: () -> (vec WithdrawalRequest) query;
   getNoteById: (noteId: NoteId) -> (opt NotePublic) query;
+  getNotePreviewSession: (noteId: NoteId) -> (opt NotePreviewSession) query;
   getNoteRejection: (noteId: NoteId) -> (opt NoteRejection) query;
   getNotesByCategory: (examType: ExamType) -> (vec NotePublic) query;
   getNotesByCollege: (collegeName: text) -> (vec NotePublic) query;
@@ -665,19 +748,55 @@ service : {
           id: nat;
         }) query;
   getRatingsForNote: (noteId: NoteId) -> (vec RatingPublic) query;
+  getRazorpayOrder: (orderId: text) -> (opt RazorpayOrderPublic) query;
   getSellerNotes: (sellerId: UserId) -> (vec NotePublic) query;
+  getSellerNotesPaginated: (sellerId: UserId, offset: nat, limit: nat) ->
+   (record {
+      hasMore: bool;
+      items: vec NotePublic;
+      limit: nat;
+      offset: nat;
+      total: nat;
+    }) query;
   getSellerReputation: (sellerId: UserId) -> (SellerReputationPublic) query;
+  getSellerTrust: (sellerId: UserId) -> (opt SellerReputationPublic) query;
   getSellerVerifiedAt: (userId: UserId) -> (opt Timestamp) query;
   getStripeSessionStatus: (sessionId: text) -> (StripeSessionStatus);
-  getTransactionHistory: () -> (vec WalletTransaction) query;
+  getTransactionHistory: (offset: opt nat, limit: opt nat) ->
+   (record {
+      hasMore: bool;
+      items: vec WalletTransaction;
+      limit: nat;
+      offset: nat;
+      total: nat;
+    }) query;
   getUserByReferralCode: (code: text) -> (opt UserId) query;
   isCallerAdmin: () -> (bool) query;
+  isNotePreviewActive: (noteId: NoteId) -> (bool) query;
+  isRazorpayConfigured: () -> (bool) query;
   isSellerVerified: (userId: UserId) -> (bool) query;
   isStripeConfigured: () -> (bool) query;
   listAllCoupons: () -> (vec CouponCodePublic) query;
   listAllUsers: (input: ListUsersInput) -> (vec UserRecord) query;
   listMyNotes: () -> (vec NotePublic) query;
   listNotes: (filter: NoteFilter) -> (vec NotePublic) query;
+  listNotesPaginated: (filter: NoteFilter, offset: opt nat, limit:
+   opt nat) ->
+   (record {
+      hasMore: bool;
+      items: vec NotePublic;
+      limit: nat;
+      offset: nat;
+      total: nat;
+    }) query;
+  listNotesWithAIFlags: (input: PaginationInput) ->
+   (record {
+      hasMore: bool;
+      items: vec AIVerificationResult;
+      limit: nat;
+      offset: nat;
+      total: nat;
+    }) query;
   markAllNotificationsRead: () -> ();
   markNoteFeatured: (noteId: NoteId, isFeatured: bool) -> ();
   markNotificationRead: (notifId: nat) -> ();
@@ -693,6 +812,7 @@ service : {
     });
   purchaseNote: (noteId: NoteId) -> (PurchaseResult);
   purchaseWithCoupon: (noteId: NoteId, couponCode: text) -> (PurchaseResult);
+  recalcSellerTrust: (sellerId: UserId) -> ();
   reinstateUser: (targetUserId: UserId) -> ();
   rejectNote: (noteId: NoteId, reason: text) -> ();
   rejectWithdrawal: (requestId: WithdrawalRequestId, reason: text) ->
@@ -716,7 +836,9 @@ service : {
                                      });
   sellerHasReputationWarning: (sellerId: UserId) -> (bool) query;
   sendBroadcastNotification: (title: text, message: text) -> ();
+  setRazorpayConfig: (config: RazorpayConfig) -> ();
   setStripeConfiguration: (config: StripeConfiguration) -> ();
+  startNotePreview: (noteId: NoteId) -> (NotePreviewSession);
   submitFlagReport: (input: FlagNoteInput) -> (FlagReportPublic);
   suspendUser: (targetUserId: UserId) -> ();
   transform: (input: TransformationInput) -> (TransformationOutput) query;
@@ -725,5 +847,8 @@ service : {
   updateNote: (input: UpdateNoteInput) -> (NotePublic);
   validateCoupon: (code: text, noteId: NoteId) ->
    (CouponValidationResult) query;
+  verifyNoteWithAI: (noteId: NoteId) -> (AIVerificationResult);
+  verifyRazorpayPayment: (orderId: text, paymentId: text, razorpaySignature:
+   text) -> (bool);
   verifySeller: (userId: UserId) -> ();
 }

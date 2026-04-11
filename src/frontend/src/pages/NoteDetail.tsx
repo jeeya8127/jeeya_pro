@@ -2,7 +2,9 @@ import { EmptyState } from "@/components/EmptyState";
 import { ExamBadge } from "@/components/ExamBadge";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { PriceTag } from "@/components/PriceTag";
+import { RazorpayCheckout } from "@/components/RazorpayCheckout";
 import { SubjectBadge } from "@/components/SubjectBadge";
+import { SellerTrustBadge } from "@/components/TrustBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,11 +21,19 @@ import { useBackend } from "@/hooks/use-backend";
 import type { CouponValidationResult, RatingPublic } from "@/types";
 import { useInternetIdentity } from "@caffeineai/core-infrastructure";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import {
   ArrowLeft,
+  Award,
   BadgeCheck,
   BookOpen,
+  Clock,
+  CreditCard,
   Eye,
   EyeOff,
   Flag,
@@ -32,6 +42,7 @@ import {
   ShoppingCart,
   Star,
   Tag,
+  Timer,
   Users,
   Wallet,
 } from "lucide-react";
@@ -104,11 +115,7 @@ function StarPicker({
           data-ocid={`rating-star-${n}`}
         >
           <Star
-            className={`w-7 h-7 transition-colors ${
-              n <= (hovered || value)
-                ? "fill-accent text-accent"
-                : "text-muted-foreground/30 hover:text-accent/50"
-            }`}
+            className={`w-7 h-7 transition-colors ${n <= (hovered || value) ? "fill-accent text-accent" : "text-muted-foreground/30 hover:text-accent/50"}`}
           />
         </button>
       ))}
@@ -123,21 +130,19 @@ function StarPicker({
 
 // ─── Rating Widget ─────────────────────────────────────────────────────────────
 
-interface RatingWidgetProps {
-  noteId: bigint;
-  canView: boolean;
-  hasRated: boolean;
-  userRatingScore?: number;
-  isLoggedIn: boolean;
-}
-
 function RatingWidget({
   noteId,
   canView,
   hasRated,
   userRatingScore,
   isLoggedIn,
-}: RatingWidgetProps) {
+}: {
+  noteId: bigint;
+  canView: boolean;
+  hasRated: boolean;
+  userRatingScore?: number;
+  isLoggedIn: boolean;
+}) {
   const { actor } = useBackend();
   const queryClient = useQueryClient();
   const [score, setScore] = useState(0);
@@ -389,15 +394,6 @@ function WatermarkPreview() {
 
 // ─── Coupon Input ──────────────────────────────────────────────────────────────
 
-interface CouponSectionProps {
-  noteId: bigint;
-  couponCode: string;
-  setCouponCode: (v: string) => void;
-  couponResult: CouponValidationResult | null;
-  setCouponResult: (v: CouponValidationResult | null) => void;
-  originalPrice: bigint;
-}
-
 function CouponSection({
   noteId,
   couponCode,
@@ -405,7 +401,14 @@ function CouponSection({
   couponResult,
   setCouponResult,
   originalPrice,
-}: CouponSectionProps) {
+}: {
+  noteId: bigint;
+  couponCode: string;
+  setCouponCode: (v: string) => void;
+  couponResult: CouponValidationResult | null;
+  setCouponResult: (v: CouponValidationResult | null) => void;
+  originalPrice: bigint;
+}) {
   const { actor } = useBackend();
   const [isValidating, setIsValidating] = useState(false);
 
@@ -418,22 +421,15 @@ function CouponSection({
         noteId,
       );
       setCouponResult(result);
-      if (!result.valid) {
-        toast.error(result.message || "Invalid coupon code");
-      } else {
+      if (!result.valid) toast.error(result.message || "Invalid coupon code");
+      else
         toast.success(`Coupon applied! ${Number(result.discountPercent)}% off`);
-      }
     } catch {
       toast.error("Failed to validate coupon");
       setCouponResult(null);
     } finally {
       setIsValidating(false);
     }
-  }
-
-  function handleClear() {
-    setCouponCode("");
-    setCouponResult(null);
   }
 
   return (
@@ -458,7 +454,10 @@ function CouponSection({
             variant="outline"
             size="sm"
             className="h-9 px-3 text-xs text-destructive border-destructive/40 hover:bg-destructive/10"
-            onClick={handleClear}
+            onClick={() => {
+              setCouponCode("");
+              setCouponResult(null);
+            }}
           >
             Clear
           </Button>
@@ -486,8 +485,8 @@ function CouponSection({
                 {Number(couponResult.discountPercent)}% off applied!{" "}
                 <span className="line-through opacity-60">
                   ₹{Number(originalPrice)}
-                </span>
-                {" → "}
+                </span>{" "}
+                →{" "}
                 <span className="font-bold">
                   ₹{Number(couponResult.finalPrice)}
                 </span>
@@ -505,18 +504,7 @@ function CouponSection({
   );
 }
 
-// ─── Checkout Modal ────────────────────────────────────────────────────────────
-
-interface CheckoutModalProps {
-  open: boolean;
-  onClose: () => void;
-  noteId: bigint;
-  noteTitle: string;
-  noteSubject: string;
-  price: bigint;
-  onPurchaseSuccess: () => void;
-  walletBalance: bigint;
-}
+// ─── Checkout Modal (wallet) ───────────────────────────────────────────────────
 
 function CheckoutModal({
   open,
@@ -527,7 +515,16 @@ function CheckoutModal({
   price,
   onPurchaseSuccess,
   walletBalance,
-}: CheckoutModalProps) {
+}: {
+  open: boolean;
+  onClose: () => void;
+  noteId: bigint;
+  noteTitle: string;
+  noteSubject: string;
+  price: bigint;
+  onPurchaseSuccess: () => void;
+  walletBalance: bigint;
+}) {
   const { actor } = useBackend();
   const [isProcessing, setIsProcessing] = useState(false);
   const [couponCode, setCouponCode] = useState("");
@@ -593,9 +590,7 @@ function CheckoutModal({
         <DialogHeader>
           <DialogTitle className="font-display">Order Summary</DialogTitle>
         </DialogHeader>
-
         <div className="space-y-4">
-          {/* Note info */}
           <div className="rounded-xl border border-border bg-muted/20 p-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -611,8 +606,6 @@ function CheckoutModal({
               </div>
             </div>
           </div>
-
-          {/* Wallet balance */}
           <div
             className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${hasEnoughBalance ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400" : "bg-destructive/10 border border-destructive/20 text-destructive"}`}
           >
@@ -633,8 +626,6 @@ function CheckoutModal({
               </Link>
             )}
           </div>
-
-          {/* Coupon */}
           <CouponSection
             noteId={noteId}
             couponCode={couponCode}
@@ -643,8 +634,6 @@ function CheckoutModal({
             setCouponResult={setCouponResult}
             originalPrice={price}
           />
-
-          {/* Price breakdown */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Note price</span>
@@ -676,23 +665,21 @@ function CheckoutModal({
               </span>
             </div>
           </div>
-
-          {/* Trust badges */}
           <div className="rounded-lg bg-secondary/10 border border-secondary/20 p-3 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs text-foreground/80">
-              <Wallet className="w-3.5 h-3.5 text-secondary flex-shrink-0" />
-              Paid from your Notes4study wallet
-            </div>
-            <div className="flex items-center gap-2 text-xs text-foreground/80">
-              <Lock className="w-3.5 h-3.5 text-secondary flex-shrink-0" />
-              Instant access after payment
-            </div>
-            <div className="flex items-center gap-2 text-xs text-foreground/80">
-              <EyeOff className="w-3.5 h-3.5 text-secondary flex-shrink-0" />
-              Protected, view-only access
-            </div>
+            {[
+              { icon: Wallet, text: "Paid from your Notes4study wallet" },
+              { icon: Lock, text: "Instant access after payment" },
+              { icon: EyeOff, text: "Protected, view-only access" },
+            ].map(({ icon: Icon, text }) => (
+              <div
+                key={text}
+                className="flex items-center gap-2 text-xs text-foreground/80"
+              >
+                <Icon className="w-3.5 h-3.5 text-secondary flex-shrink-0" />
+                {text}
+              </div>
+            ))}
           </div>
-
           <div className="flex gap-2 pt-1">
             <Button
               variant="outline"
@@ -728,6 +715,82 @@ function CheckoutModal({
   );
 }
 
+// ─── Preview Button ────────────────────────────────────────────────────────────
+
+function PreviewButton({
+  noteId,
+  onPreviewStarted,
+}: { noteId: bigint; onPreviewStarted: () => void }) {
+  const { actor } = useBackend();
+  const [isStarting, setIsStarting] = useState(false);
+
+  // Check if there's already an active preview session
+  const { data: existingSession } = useQuery({
+    queryKey: ["preview-session", noteId.toString()],
+    queryFn: async () => {
+      if (!actor) return null;
+      return actor.getNotePreviewSession(noteId);
+    },
+    enabled: !!actor,
+  });
+
+  const hasActivePreview = existingSession && !existingSession.isExpired;
+
+  async function handleStartPreview() {
+    if (!actor) {
+      toast.error("Please sign in to preview this note.");
+      return;
+    }
+    setIsStarting(true);
+    try {
+      await actor.startNotePreview(noteId);
+      onPreviewStarted();
+    } catch {
+      toast.error("Could not start preview. Please try again.");
+    } finally {
+      setIsStarting(false);
+    }
+  }
+
+  if (hasActivePreview) {
+    const expiresAt = Number(existingSession.expiresAt / 1_000_000n);
+    const minsLeft = Math.max(0, Math.ceil((expiresAt - Date.now()) / 60000));
+    return (
+      <Button
+        variant="outline"
+        className="w-full border-primary/40 text-primary hover:bg-primary/5 font-medium"
+        onClick={onPreviewStarted}
+        data-ocid="note-detail-resume-preview"
+      >
+        <Timer className="w-4 h-4 mr-2" />
+        Resume Preview ({minsLeft}m left)
+      </Button>
+    );
+  }
+
+  return (
+    <Button
+      variant="outline"
+      className="w-full border-primary/40 text-primary hover:bg-primary/5 font-medium"
+      onClick={handleStartPreview}
+      disabled={isStarting}
+      data-ocid="note-detail-preview"
+    >
+      {isStarting ? (
+        <span className="flex items-center gap-2">
+          <span className="w-3.5 h-3.5 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+          Starting…
+        </span>
+      ) : (
+        <>
+          <Clock className="w-4 h-4 mr-2" />
+          Preview 5 min — Check Before Buying
+        </>
+      )}
+    </Button>
+  );
+}
+
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
 export function NoteDetailPage() {
@@ -738,6 +801,7 @@ export function NoteDetailPage() {
 
   const noteId = BigInt(id);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [razorpayOpen, setRazorpayOpen] = useState(false);
   const [purchased, setPurchased] = useState(false);
 
   const { data: note, isLoading } = useQuery({
@@ -800,9 +864,27 @@ export function NoteDetailPage() {
     enabled: !!actor && !actorLoading,
   });
 
+  // Seller reputation
+  const { data: sellerReputation } = useQuery({
+    queryKey: ["seller-reputation", note?.sellerId?.toText()],
+    queryFn: async () => {
+      if (!actor || !note) return null;
+      return actor.getSellerTrust(note.sellerId);
+    },
+    enabled: !!actor && !actorLoading && !!note,
+  });
+
   function handlePurchaseSuccess() {
     setPurchased(true);
     void refetchCanView();
+  }
+
+  function handlePreviewStarted() {
+    navigate({
+      to: "/viewer/$id",
+      params: { id },
+      search: { preview: "true" },
+    });
   }
 
   if (actorLoading || isLoading)
@@ -892,7 +974,7 @@ export function NoteDetailPage() {
                     <div className="w-7 h-7 rounded-full bg-primary/15 flex items-center justify-center">
                       <BookOpen className="w-3.5 h-3.5 text-primary" />
                     </div>
-                    <span className="text-sm text-muted-foreground font-mono">
+                    <span className="text-sm text-blue-600 dark:text-blue-400 font-mono font-medium">
                       {note.sellerId.toText().slice(0, 12)}…
                     </span>
                   </div>
@@ -901,7 +983,43 @@ export function NoteDetailPage() {
                     <Users className="w-3.5 h-3.5" />
                     {salesCount} students purchased
                   </div>
+                  {/* Seller trust badge */}
+                  {sellerReputation && (
+                    <>
+                      <Separator orientation="vertical" className="h-4" />
+                      <SellerTrustBadge reputation={sellerReputation} />
+                    </>
+                  )}
                 </div>
+
+                {/* Seller trust score strip */}
+                {sellerReputation && (
+                  <div className="mt-3 flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 rounded-lg px-2.5 py-1.5 border border-border/60">
+                      <Award className="w-3.5 h-3.5 text-primary shrink-0" />
+                      Trust Score:{" "}
+                      <span className="font-bold text-foreground ml-0.5">
+                        {Number(sellerReputation.trustScore)}/100
+                      </span>
+                    </div>
+                    {sellerReputation.avgRating > 0 && (
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 rounded-lg px-2.5 py-1.5 border border-border/60">
+                        <Star className="w-3.5 h-3.5 text-accent fill-accent shrink-0" />
+                        Avg rating:{" "}
+                        <span className="font-bold text-foreground ml-0.5">
+                          {sellerReputation.avgRating.toFixed(1)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 rounded-lg px-2.5 py-1.5 border border-border/60">
+                      <Users className="w-3.5 h-3.5 text-secondary shrink-0" />
+                      <span className="font-bold text-foreground">
+                        {Number(sellerReputation.salesCount)}
+                      </span>{" "}
+                      sales
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="p-6 space-y-5">
@@ -1015,20 +1133,43 @@ export function NoteDetailPage() {
                     </Button>
                   </>
                 ) : (
-                  <Button
-                    className="w-full bg-accent text-accent-foreground hover:bg-accent/90 font-semibold h-11 text-base"
-                    onClick={() => setCheckoutOpen(true)}
-                    data-ocid="note-detail-buy"
-                  >
-                    <ShoppingCart className="w-4 h-4 mr-2" />
-                    Buy Now — ₹{Number(note.price)}
-                  </Button>
+                  <div className="space-y-2">
+                    {/* Primary: Wallet purchase */}
+                    <Button
+                      className="w-full bg-accent text-accent-foreground hover:bg-accent/90 font-semibold h-11 text-base"
+                      onClick={() => setCheckoutOpen(true)}
+                      data-ocid="note-detail-buy"
+                    >
+                      <ShoppingCart className="w-4 h-4 mr-2" />
+                      Buy Now — ₹{Number(note.price)}
+                    </Button>
+
+                    {/* Secondary: Razorpay */}
+                    <Button
+                      variant="outline"
+                      className="w-full border-primary/40 text-primary hover:bg-primary/5 font-medium"
+                      onClick={() => setRazorpayOpen(true)}
+                      data-ocid="note-detail-razorpay"
+                    >
+                      <CreditCard className="w-4 h-4 mr-2" />
+                      Pay with Razorpay (UPI / Card)
+                    </Button>
+
+                    {/* Preview */}
+                    <PreviewButton
+                      noteId={noteId}
+                      onPreviewStarted={handlePreviewStarted}
+                    />
+                  </div>
                 )}
 
                 <div className="space-y-2 pt-1">
                   {[
                     { icon: Wallet, text: "Pay from wallet balance" },
-                    { icon: BadgeCheck, text: "Verified quality notes" },
+                    {
+                      icon: CreditCard,
+                      text: "Or pay via Razorpay (UPI, cards)",
+                    },
                     { icon: EyeOff, text: "Protected, view-only" },
                   ].map(({ icon: Icon, text }) => (
                     <div
@@ -1079,6 +1220,7 @@ export function NoteDetailPage() {
         </div>
       </div>
 
+      {/* Wallet checkout modal */}
       <CheckoutModal
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
@@ -1089,6 +1231,21 @@ export function NoteDetailPage() {
         onPurchaseSuccess={handlePurchaseSuccess}
         walletBalance={walletBalance}
       />
+
+      {/* Razorpay checkout overlay */}
+      {razorpayOpen && (
+        <RazorpayCheckout
+          noteId={noteId}
+          noteTitle={note.title}
+          amount={note.price * 100n}
+          onSuccess={() => {
+            setRazorpayOpen(false);
+            handlePurchaseSuccess();
+            navigate({ to: "/viewer/$id", params: { id } });
+          }}
+          onClose={() => setRazorpayOpen(false)}
+        />
+      )}
     </>
   );
 }

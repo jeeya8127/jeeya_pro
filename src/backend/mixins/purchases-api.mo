@@ -15,6 +15,8 @@ import AdminLib "../lib/admin";
 import CouponsLib "../lib/coupons";
 import SecurityLib "../lib/security";
 import NotificationsLib "../lib/notifications";
+import PreviewAILib "../lib/preview-ai-razorpay";
+import PAR "../types/preview-ai-razorpay";
 
 mixin (
   accessControlState : AccessControl.AccessControlState,
@@ -27,9 +29,21 @@ mixin (
   couponsState : CouponsLib.State,
   securityState : SecurityLib.State,
   notificationsState : NotificationsLib.State,
+  parState : PreviewAILib.State,
 ) {
   public query ({ caller }) func canViewNote(noteId : Common.NoteId) : async Bool {
-    PurchasesLib.canViewNote(purchasesState, caller, noteId);
+    // Purchased access
+    if (PurchasesLib.canViewNote(purchasesState, caller, noteId)) return true;
+    // Preview access: approved note + active preview session
+    let previewActive = PreviewAILib.isPreviewActive(parState, caller, noteId, Time.now());
+    if (previewActive) {
+      // Only allow preview for approved notes
+      switch (purchasesState.notes.get(noteId)) {
+        case null return false;
+        case (?note) return note.isActive;
+      };
+    };
+    false;
   };
 
   public query ({ caller }) func getMyPurchases() : async [PurchaseTypes.Purchase] {

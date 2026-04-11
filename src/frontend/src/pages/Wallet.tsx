@@ -1,3 +1,4 @@
+import { PaginationControls } from "@/components/PaginationControls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,6 +46,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 const QUICK_AMOUNTS = [100, 200, 500, 1000] as const;
+const TX_PER_PAGE = 20;
 
 function formatAmount(amount: bigint) {
   return `₹${Number(amount).toLocaleString("en-IN")}`;
@@ -60,14 +62,31 @@ function formatDate(ts: bigint) {
   });
 }
 
-function txBadge(txType: TxType) {
-  switch (txType) {
+function isRazorpayTx(tx: WalletTransaction): boolean {
+  return (
+    tx.txType === TxType.TopUp &&
+    (tx.description?.toLowerCase().includes("razorpay") ||
+      tx.description?.toLowerCase().includes("rpay"))
+  );
+}
+
+function txBadge(tx: WalletTransaction) {
+  const isRzp = isRazorpayTx(tx);
+  switch (tx.txType) {
     case TxType.TopUp:
       return (
-        <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-400 gap-1 text-xs">
-          <ArrowDownLeft className="w-3 h-3" />
-          Top-Up
-        </Badge>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-400 gap-1 text-xs">
+            <ArrowDownLeft className="w-3 h-3" />
+            Top-Up
+          </Badge>
+          {isRzp && (
+            <Badge className="bg-blue-500/10 text-blue-700 border-blue-400/30 dark:text-blue-400 gap-1 text-xs">
+              <CreditCard className="w-3 h-3" />
+              Razorpay
+            </Badge>
+          )}
+        </div>
       );
     case TxType.Earning:
       return (
@@ -251,6 +270,7 @@ export function WalletPage() {
   const [sessionConfirmed, setSessionConfirmed] = useState(false);
   const [bankForm, setBankForm] = useState<BankFormData>(EMPTY_BANK_FORM);
   const [bankErrors, setBankErrors] = useState<Partial<BankFormData>>({});
+  const [txPage, setTxPage] = useState(1);
   const sessionProcessedRef = useRef(false);
 
   useEffect(() => {
@@ -270,16 +290,24 @@ export function WalletPage() {
     enabled: !!actor && !actorLoading,
   });
 
-  const { data: transactions = [], isLoading: txLoading } = useQuery<
-    WalletTransaction[]
-  >({
-    queryKey: ["transactions"],
+  // Paginated transaction history
+  const { data: txPage_data, isLoading: txLoading } = useQuery<{
+    items: WalletTransaction[];
+    total: bigint;
+    hasMore: boolean;
+  }>({
+    queryKey: ["transactions", txPage],
     queryFn: async () => {
       if (!actor) throw new Error("Not ready");
-      return actor.getTransactionHistory();
+      const offset = (txPage - 1) * TX_PER_PAGE;
+      return actor.getTransactionHistory(BigInt(offset), BigInt(TX_PER_PAGE));
     },
     enabled: !!actor && !actorLoading,
   });
+
+  const transactions: WalletTransaction[] = txPage_data?.items ?? [];
+  const txTotal = Number(txPage_data?.total ?? 0);
+  const txTotalPages = Math.max(1, Math.ceil(txTotal / TX_PER_PAGE));
 
   const {
     data: withdrawalRequests = [],
@@ -465,8 +493,8 @@ export function WalletPage() {
           <span className="font-semibold text-foreground">
             Secure Payments:
           </span>{" "}
-          Top-ups are processed via Stripe secure checkout. Withdrawals are
-          reviewed and processed within{" "}
+          Top-ups are processed via Stripe or Razorpay secure checkout.
+          Withdrawals are reviewed and processed within{" "}
           <span className="font-medium">2–5 business days</span> after admin
           approval. A <span className="font-medium">5% platform fee</span> is
           deducted at the time of withdrawal approval.
@@ -523,7 +551,6 @@ export function WalletPage() {
 
       {/* Top-up + Withdraw */}
       <div className="grid grid-cols-1 gap-6">
-        {/* Top-up via Stripe */}
         <Card className="border-border" data-ocid="wallet-topup-section">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -597,7 +624,6 @@ export function WalletPage() {
           </CardContent>
         </Card>
 
-        {/* Withdraw — admin-gated with bank details */}
         <Card className="border-border" data-ocid="wallet-withdraw-section">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -618,7 +644,6 @@ export function WalletPage() {
                 </p>
               </div>
 
-              {/* Amount */}
               <div>
                 <Label htmlFor="withdraw-amount" className="text-sm">
                   Amount (available: {formatAmount(wallet?.balance ?? 0n)})
@@ -653,7 +678,6 @@ export function WalletPage() {
                   )}
               </div>
 
-              {/* Bank account details */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-primary" />
@@ -689,7 +713,6 @@ export function WalletPage() {
                       </p>
                     )}
                   </div>
-
                   <div className="space-y-1.5">
                     <Label htmlFor="account-holder" className="text-xs">
                       Account Holder Name *
@@ -751,7 +774,6 @@ export function WalletPage() {
                       </p>
                     )}
                   </div>
-
                   <div className="space-y-1.5">
                     <Label htmlFor="confirm-account-number" className="text-xs">
                       Confirm Account Number *
@@ -941,13 +963,20 @@ export function WalletPage() {
         </CardContent>
       </Card>
 
-      {/* Transaction History */}
+      {/* Transaction History — paginated */}
       <Card className="border-border" data-ocid="wallet-transactions">
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <History className="w-4 h-4 text-primary" />
-            Transaction History
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <History className="w-4 h-4 text-primary" />
+              Transaction History
+            </CardTitle>
+            {txTotal > 0 && (
+              <span className="text-xs text-muted-foreground bg-muted/50 rounded-full px-2.5 py-0.5">
+                {txTotal} transactions
+              </span>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {txLoading ? (
@@ -972,43 +1001,59 @@ export function WalletPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto -mx-2">
-              <table className="w-full text-sm min-w-[500px]">
-                <thead>
-                  <tr className="border-b border-border text-muted-foreground text-xs uppercase tracking-wide">
-                    <th className="py-2 px-3 text-left font-medium">Date</th>
-                    <th className="py-2 px-3 text-left font-medium">Type</th>
-                    <th className="py-2 px-3 text-left font-medium">
-                      Description
-                    </th>
-                    <th className="py-2 px-3 text-right font-medium">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sorted.map((tx, i) => (
-                    <tr
-                      key={String(tx.id)}
-                      className={`border-b border-border/50 hover:bg-muted/40 transition-colors ${i % 2 === 0 ? "" : "bg-muted/20"}`}
-                      data-ocid={`wallet-tx-row-${i}`}
-                    >
-                      <td className="py-3 px-3 text-muted-foreground text-xs whitespace-nowrap">
-                        {formatDate(tx.timestamp)}
-                      </td>
-                      <td className="py-3 px-3">{txBadge(tx.txType)}</td>
-                      <td className="py-3 px-3 text-foreground max-w-[180px] truncate">
-                        {tx.description}
-                      </td>
-                      <td
-                        className={`py-3 px-3 text-right font-semibold tabular-nums ${isCredit(tx.txType) ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}
-                      >
-                        {isCredit(tx.txType) ? "+" : "−"}
-                        {formatAmount(tx.amount)}
-                      </td>
+            <>
+              <div className="overflow-x-auto -mx-2">
+                <table className="w-full text-sm min-w-[500px]">
+                  <thead>
+                    <tr className="border-b border-border text-muted-foreground text-xs uppercase tracking-wide">
+                      <th className="py-2 px-3 text-left font-medium">Date</th>
+                      <th className="py-2 px-3 text-left font-medium">Type</th>
+                      <th className="py-2 px-3 text-left font-medium">
+                        Description
+                      </th>
+                      <th className="py-2 px-3 text-right font-medium">
+                        Amount
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {sorted.map((tx, i) => (
+                      <tr
+                        key={String(tx.id)}
+                        className={`border-b border-border/50 hover:bg-muted/40 transition-colors ${i % 2 === 0 ? "" : "bg-muted/20"}`}
+                        data-ocid={`wallet-tx-row-${i}`}
+                      >
+                        <td className="py-3 px-3 text-muted-foreground text-xs whitespace-nowrap">
+                          {formatDate(tx.timestamp)}
+                        </td>
+                        <td className="py-3 px-3">{txBadge(tx)}</td>
+                        <td className="py-3 px-3 text-foreground max-w-[180px] truncate">
+                          {tx.description}
+                        </td>
+                        <td
+                          className={`py-3 px-3 text-right font-semibold tabular-nums ${isCredit(tx.txType) ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}
+                        >
+                          {isCredit(tx.txType) ? "+" : "−"}
+                          {formatAmount(tx.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {txTotalPages > 1 && (
+                <PaginationControls
+                  currentPage={txPage}
+                  totalPages={txTotalPages}
+                  onPageChange={(p) => {
+                    setTxPage(p);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="mt-4"
+                />
+              )}
+            </>
           )}
         </CardContent>
       </Card>
@@ -1051,7 +1096,6 @@ export function WalletPage() {
               </div>
             </div>
 
-            {/* Bank summary */}
             <div className="rounded-xl bg-muted/30 border border-border p-3 text-xs space-y-1">
               <p className="font-semibold text-foreground flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-primary" />

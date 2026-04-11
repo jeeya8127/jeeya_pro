@@ -3,6 +3,8 @@ import {
   ExamType,
   NoteApprovalStatus,
   PayoutStatus,
+  RazorpayOrderStatus,
+  TrustBadge,
   TxType,
   UserRole,
 } from "./backend";
@@ -11,7 +13,15 @@ import {
 export const WithdrawalStatus = NoteApprovalStatus;
 export type WithdrawalStatus = NoteApprovalStatus;
 
-export { ExamType, NoteApprovalStatus, PayoutStatus, TxType, UserRole };
+export {
+  ExamType,
+  NoteApprovalStatus,
+  PayoutStatus,
+  TrustBadge,
+  TxType,
+  UserRole,
+  RazorpayOrderStatus,
+};
 export type { Principal };
 
 // ─── Wallet Types ─────────────────────────────────────────────────────────────
@@ -219,6 +229,77 @@ export interface Notification {
   message: string;
   isRead: boolean;
   createdAt: bigint;
+}
+
+// ─── New Feature Types ────────────────────────────────────────────────────────
+
+export interface NotePreviewSession {
+  noteId: bigint;
+  userId: Principal;
+  startedAt: bigint;
+  expiresAt: bigint;
+  isExpired: boolean;
+}
+
+export interface AIVerificationResult {
+  noteId: bigint;
+  checkedAt: bigint;
+  relevanceScore: bigint;
+  qualityScore: bigint;
+  flags: string[];
+  confidence: bigint;
+  passed: boolean;
+  warningIssued: boolean;
+}
+
+export interface SellerReputationPublic {
+  sellerId: Principal;
+  avgRating: number;
+  totalRatings: bigint;
+  salesCount: bigint;
+  disputeCount: bigint;
+  successfulDisputeCount: bigint;
+  hasWarning: boolean;
+  trustScore: bigint;
+  trustBadge: TrustBadge;
+  lastCalculated: bigint;
+}
+
+export interface RazorpayOrderPublic {
+  orderId: string;
+  amount: bigint;
+  currency: string;
+  noteId: bigint;
+  buyerId: Principal;
+  createdAt: bigint;
+  status: RazorpayOrderStatus;
+  keyId: string;
+}
+
+// ─── Paginated Result Types ───────────────────────────────────────────────────
+
+export interface PaginatedNotesResult {
+  items: import("./backend").NotePublic[];
+  total: bigint;
+  offset: bigint;
+  limit: bigint;
+  hasMore: boolean;
+}
+
+export interface PaginatedDisputeResult {
+  items: import("./backend").DisputePublic[];
+  total: bigint;
+  offset: bigint;
+  limit: bigint;
+  hasMore: boolean;
+}
+
+export interface PaginatedTxResult {
+  items: WalletTransaction[];
+  total: bigint;
+  offset: bigint;
+  limit: bigint;
+  hasMore: boolean;
 }
 
 // ─── Exam Type Labels ─────────────────────────────────────────────────────────

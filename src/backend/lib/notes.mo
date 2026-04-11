@@ -1,6 +1,7 @@
 import Map "mo:core/Map";
 import List "mo:core/List";
 import Array "mo:core/Array";
+import Nat "mo:core/Nat";
 import Int "mo:core/Int";
 import Order "mo:core/Order";
 import Time "mo:core/Time";
@@ -317,5 +318,72 @@ module {
         #ok(toPublic(note));
       };
     };
+  };
+
+  // Paginated note listing — same filtering as listNotes but returns slice + metadata.
+  public func listNotesPaginated(
+    state : State,
+    filter : NoteTypes.NoteFilter,
+    offset : Nat,
+    limit : Nat,
+  ) : {
+    items : [NoteTypes.NotePublic];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
+    // Apply same filter logic as listNotes
+    let filtered = state.notes.values().filter(func(note) {
+      note.isActive and
+      (switch (filter.subject) {
+        case (null) true;
+        case (?s) note.subject == s;
+      }) and
+      (switch (filter.examType) {
+        case (null) true;
+        case (?e) note.examType == e;
+      }) and
+      (switch (filter.minPrice) {
+        case (null) true;
+        case (?mn) note.price >= mn;
+      }) and
+      (switch (filter.maxPrice) {
+        case (null) true;
+        case (?mx) note.price <= mx;
+      }) and
+      (switch (filter.collegeName) {
+        case (null) true;
+        case (?cn) note.collegeName == ?cn;
+      }) and
+      (switch (filter.courseType) {
+        case (null) true;
+        case (?ct) note.courseType == ?ct;
+      }) and
+      (switch (filter.featuredOnly) {
+        case (null) true;
+        case (?fo) if (fo) isCurrentlyFeatured(note) else true;
+      })
+    }).toArray();
+
+    // Sort: featured notes first, then by createdAt descending
+    let sorted = filtered.sort(func(a : NoteTypes.Note, b : NoteTypes.Note) : Order.Order {
+      let aFeatured = isCurrentlyFeatured(a);
+      let bFeatured = isCurrentlyFeatured(b);
+      if (aFeatured and not bFeatured) return #less;
+      if (not aFeatured and bFeatured) return #greater;
+      Int.compare(b.createdAt, a.createdAt);
+    });
+
+    let all = sorted.map(toPublic);
+    let total = all.size();
+    let cap = if (limit > 50) 50 else if (limit == 0) 20 else limit;
+
+    if (offset >= total) {
+      return { items = []; total; offset; limit = cap; hasMore = false };
+    };
+    let endIdx = Nat.min(offset + cap, total);
+    let items = all.sliceToArray(offset, endIdx);
+    { items; total; offset; limit = cap; hasMore = endIdx < total };
   };
 };

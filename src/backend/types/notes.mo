@@ -1,5 +1,6 @@
 import Common "common";
 import Storage "mo:caffeineai-object-storage/Storage";
+import PAR "preview-ai-razorpay";
 
 module {
   public type ExamType = {
@@ -299,6 +300,7 @@ module {
     collegeName : ?Text;
     courseType : ?Text;
     featuredOnly : ?Bool; // if true, only return currently featured notes
+    pagination : ?PAR.PaginationInput; // optional pagination for 70k-user scalability
   };
 
   public type CreateNoteInput = {

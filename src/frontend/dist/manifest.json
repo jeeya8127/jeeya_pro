@@ -1,0 +1,43 @@
+{
+  "name": "Notes4study",
+  "short_name": "Notes4study",
+  "description": "Buy and sell study notes for all Indian exams and courses. JEE, NEET, GATE, UPSC and more from ₹9–₹79.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#3B5BDB",
+  "background_color": "#0f1117",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": ["education"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/generated/icon-512.dim_512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Browse Notes",
+      "short_name": "Browse",
+      "url": "/marketplace",
+      "description": "Browse study notes marketplace"
+    },
+    {
+      "name": "My Dashboard",
+      "short_name": "Dashboard",
+      "url": "/dashboard",
+      "description": "View your purchased and uploaded notes"
+    }
+  ]
+}

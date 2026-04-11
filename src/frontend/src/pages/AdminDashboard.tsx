@@ -1,5 +1,6 @@
 import type { Backend } from "@/backend";
 import type {
+  AIVerificationResult,
   DisputePublic,
   FraudAlertPublic,
   NotePublic,
@@ -13,6 +14,8 @@ type BackendWithVerification = Backend & {
   unverifySeller(userId: { toText: () => string }): Promise<void>;
   isSellerVerified(userId: { toText: () => string }): Promise<boolean>;
 };
+import { AiScoreBadge } from "@/components/AiScoreBadge";
+import { PaginationControls } from "@/components/PaginationControls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,11 +47,13 @@ import {
   AlertTriangle,
   Ban,
   BarChart3,
+  Brain,
   CheckCircle,
   Clock,
   DollarSign,
   FileText,
   Gift,
+  KeyRound,
   MessageSquare,
   Scale,
   Settings,
@@ -1224,7 +1229,250 @@ function UsersTab() {
 
 // ─── Notes Tab ────────────────────────────────────────────────────────────────
 
-function NotesTab() {
+const NOTES_PAGE_SIZE = 10n;
+
+function AiFlaggedTab() {
+  const { actor, isLoading: actorLoading } = useBackend();
+  const qc = useQueryClient();
+  const [page, setPage] = useState(1);
+  const offset = BigInt((page - 1) * Number(NOTES_PAGE_SIZE));
+
+  const { data, isLoading } = useQuery<{
+    items: AIVerificationResult[];
+    total: bigint;
+    hasMore: boolean;
+  }>({
+    queryKey: ["admin-ai-flagged", page],
+    queryFn: async () => {
+      if (!actor) return { items: [], total: 0n, hasMore: false };
+      return actor.listNotesWithAIFlags({
+        offset: BigInt(offset),
+        limit: BigInt(NOTES_PAGE_SIZE),
+      }) as Promise<{
+        items: AIVerificationResult[];
+        total: bigint;
+        hasMore: boolean;
+      }>;
+    },
+    enabled: !!actor && !actorLoading,
+  });
+
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0n;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(Number(total) / Number(NOTES_PAGE_SIZE)),
+  );
+
+  const approveMutation = useMutation({
+    mutationFn: async (noteId: bigint) => {
+      if (!actor) throw new Error("Not connected");
+      await actor.approveNote(noteId);
+    },
+    onSuccess: () => {
+      toast.success("Note approved");
+      void qc.invalidateQueries({ queryKey: ["admin-ai-flagged"] });
+      void qc.invalidateQueries({ queryKey: ["admin-all-notes"] });
+    },
+    onError: () => toast.error("Failed to approve note"),
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: async (noteId: bigint) => {
+      if (!actor) throw new Error("Not connected");
+      await actor.removeNote(noteId);
+    },
+    onSuccess: () => {
+      toast.success("Note removed");
+      void qc.invalidateQueries({ queryKey: ["admin-ai-flagged"] });
+      void qc.invalidateQueries({ queryKey: ["admin-all-notes"] });
+    },
+    onError: () => toast.error("Failed to remove note"),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-2">
+        {Array.from({ length: 4 }, (_, i) => i).map((i) => (
+          <Skeleton key={i} className="h-16 w-full rounded-lg" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-violet-200 bg-violet-50/50 px-4 py-3 dark:border-violet-800/40 dark:bg-violet-900/10">
+        <p className="text-sm text-violet-700 dark:text-violet-300 flex items-center gap-2">
+          <Brain className="h-4 w-4 shrink-0" />
+          Notes that received a low AI quality or relevance score. Review and
+          decide to approve or remove.
+        </p>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="rounded-xl border border-border bg-muted/20 py-14 text-center">
+          <Brain className="mx-auto mb-3 h-10 w-10 text-muted-foreground opacity-40" />
+          <p className="font-medium text-foreground">No AI-flagged notes</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            All checked notes meet quality standards
+          </p>
+        </div>
+      ) : (
+        <div
+          className="overflow-x-auto rounded-xl border border-border"
+          data-ocid="ai-flagged-notes-table"
+        >
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/40">
+                <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                  Note ID
+                </th>
+                <th className="px-4 py-3 text-center font-semibold text-muted-foreground">
+                  Quality
+                </th>
+                <th className="px-4 py-3 text-center font-semibold text-muted-foreground">
+                  Relevance
+                </th>
+                <th className="px-4 py-3 text-center font-semibold text-muted-foreground">
+                  Confidence
+                </th>
+                <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                  Flags
+                </th>
+                <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                  Checked
+                </th>
+                <th className="px-4 py-3 text-right font-semibold text-muted-foreground">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r) => {
+                const quality = Number(r.qualityScore);
+                const relevance = Number(r.relevanceScore);
+                const confidence = Number(r.confidence);
+
+                function scorePill(score: number) {
+                  const color =
+                    score < 40
+                      ? "border-rose-200 bg-rose-50 text-rose-700 dark:bg-rose-900/20 dark:text-rose-400"
+                      : score < 70
+                        ? "border-amber-200 bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400"
+                        : "border-green-200 bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400";
+                  return (
+                    <span
+                      className={`inline-flex items-center justify-center rounded-full border px-2 py-0.5 text-xs font-bold tabular-nums ${color}`}
+                    >
+                      {score}
+                    </span>
+                  );
+                }
+
+                return (
+                  <tr
+                    key={r.noteId.toString()}
+                    data-ocid="ai-flagged-note-row"
+                    className="border-b border-border/50 transition-colors hover:bg-muted/20 last:border-0"
+                  >
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      #{r.noteId.toString()}
+                      {r.warningIssued && (
+                        <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
+                          <AlertTriangle className="h-2.5 w-2.5" />
+                          Warned
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {scorePill(quality)}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {scorePill(relevance)}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {confidence}%
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {r.flags.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">
+                            None
+                          </span>
+                        ) : (
+                          r.flags.map((flag) => (
+                            <span
+                              key={flag}
+                              className="inline-flex items-center gap-0.5 rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/20 dark:border-rose-700 dark:text-rose-400"
+                            >
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                              {flag}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {formatTs(r.checkedAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          size="sm"
+                          data-ocid={`ai-approve-note-btn-${r.noteId}`}
+                          disabled={
+                            approveMutation.isPending ||
+                            removeMutation.isPending
+                          }
+                          onClick={() => approveMutation.mutate(r.noteId)}
+                          className="gap-1 bg-green-600 hover:bg-green-700 text-white text-xs h-7 px-2"
+                        >
+                          <CheckCircle className="h-3 w-3" /> Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-ocid={`ai-remove-note-btn-${r.noteId}`}
+                          disabled={
+                            approveMutation.isPending ||
+                            removeMutation.isPending
+                          }
+                          onClick={() => removeMutation.mutate(r.noteId)}
+                          className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10 text-xs h-7 px-2"
+                        >
+                          <XCircle className="h-3 w-3" /> Remove
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            {Number(total)} flagged notes · Page {page} of {totalPages}
+          </p>
+          <PaginationControls
+            currentPage={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AllNotesSubTab() {
   const { actor, isLoading: actorLoading } = useBackend();
   const qc = useQueryClient();
 
@@ -1309,7 +1557,7 @@ function NotesTab() {
         <div className="mb-3 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 text-amber-500" />
           <h3 className="font-semibold text-foreground">
-            Flagged Notes ({pendingFlags.length})
+            User-Flagged Notes ({pendingFlags.length})
           </h3>
         </div>
         {pendingFlags.length === 0 ? (
@@ -1503,6 +1751,35 @@ function NotesTab() {
         </div>
       </div>
     </div>
+  );
+}
+
+function NotesTab() {
+  return (
+    <Tabs defaultValue="all" data-ocid="notes-subtabs">
+      <TabsList className="mb-6 rounded-xl bg-muted/60 p-1">
+        <TabsTrigger
+          value="all"
+          className="rounded-lg px-4 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+        >
+          All Notes
+        </TabsTrigger>
+        <TabsTrigger
+          value="ai-flagged"
+          data-ocid="ai-flagged-tab-trigger"
+          className="gap-1.5 rounded-lg px-4 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+        >
+          <Brain className="h-3.5 w-3.5" />
+          AI Flagged
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="all">
+        <AllNotesSubTab />
+      </TabsContent>
+      <TabsContent value="ai-flagged" data-ocid="ai-flagged-tab">
+        <AiFlaggedTab />
+      </TabsContent>
+    </Tabs>
   );
 }
 
@@ -2209,6 +2486,40 @@ function SellerVerificationTab() {
 
 // ─── Approval Queue Tab ───────────────────────────────────────────────────────
 
+// Fetches AI result for a single note and shows inline AiScoreBadge
+function NoteAiScore({ noteId }: { noteId: bigint }) {
+  const { actor, isLoading: actorLoading } = useBackend();
+  const { data: result, isLoading } = useQuery<AIVerificationResult | null>({
+    queryKey: ["ai-result", noteId.toString()],
+    queryFn: async () => {
+      if (!actor) return null;
+      const r = await actor.getAIVerificationResult(noteId);
+      // unwrap optional (ICP returns [] or [value])
+      if (Array.isArray(r)) return r[0] ?? null;
+      return r ?? null;
+    },
+    enabled: !!actor && !actorLoading,
+    staleTime: 60_000,
+  });
+
+  if (isLoading)
+    return (
+      <span className="inline-block h-4 w-16 rounded bg-muted animate-pulse" />
+    );
+  if (!result) return <span className="text-xs text-muted-foreground">—</span>;
+
+  return (
+    <AiScoreBadge
+      qualityScore={result.qualityScore}
+      relevanceScore={result.relevanceScore}
+      flags={result.flags}
+      passed={result.passed}
+      warningIssued={result.warningIssued}
+      className="flex-row items-center gap-1.5"
+    />
+  );
+}
+
 function ApprovalQueueTab() {
   const { actor, isLoading: actorLoading } = useBackend();
   const qc = useQueryClient();
@@ -2305,6 +2616,9 @@ function ApprovalQueueTab() {
                   Price
                 </th>
                 <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
+                  AI Score
+                </th>
+                <th className="px-4 py-3 text-left font-semibold text-muted-foreground">
                   Uploaded
                 </th>
                 <th className="px-4 py-3 text-right font-semibold text-muted-foreground">
@@ -2339,6 +2653,9 @@ function ApprovalQueueTab() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums font-semibold">
                     ₹{note.price.toString()}
+                  </td>
+                  <td className="px-4 py-3">
+                    <NoteAiScore noteId={note.id} />
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
                     {formatTs(note.createdAt)}
@@ -2491,15 +2808,33 @@ function DisputesTab() {
   const qc = useQueryClient();
   const [expandedId, setExpandedId] = useState<bigint | null>(null);
   const [decisions, setDecisions] = useState<Record<string, string>>({});
+  const [page, setPage] = useState(1);
+  const DISP_PAGE_SIZE = 10;
+  const offset = BigInt((page - 1) * DISP_PAGE_SIZE);
 
-  const { data: disputes = [], isLoading } = useQuery<DisputePublic[]>({
-    queryKey: ["admin-disputes"],
+  const { data: disputeResult, isLoading } = useQuery<{
+    items: DisputePublic[];
+    total: bigint;
+    hasMore: boolean;
+  }>({
+    queryKey: ["admin-disputes", page],
     queryFn: async () => {
-      if (!actor) return [];
-      return actor.adminListAllDisputes() as Promise<DisputePublic[]>;
+      if (!actor) return { items: [], total: 0n, hasMore: false };
+      const result = await actor.adminListAllDisputes(
+        BigInt(offset),
+        BigInt(DISP_PAGE_SIZE),
+      );
+      return result;
     },
     enabled: !!actor && !actorLoading,
   });
+
+  const disputes = disputeResult?.items ?? [];
+  const totalDisputes = disputeResult?.total ?? 0n;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(Number(totalDisputes) / DISP_PAGE_SIZE),
+  );
 
   const resolveMutation = useMutation({
     mutationFn: async ({
@@ -2778,6 +3113,20 @@ function DisputesTab() {
           </div>
         </section>
       )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-2">
+          <p className="text-sm text-muted-foreground">
+            {Number(totalDisputes)} disputes · Page {page} of {totalPages}
+          </p>
+          <PaginationControls
+            currentPage={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -3013,6 +3362,9 @@ function SettingsTab() {
   const { actor, isLoading: actorLoading } = useBackend();
   const qc = useQueryClient();
   const [rate, setRate] = useState("");
+  const [rpKeyId, setRpKeyId] = useState("");
+  const [rpKeySecret, setRpKeySecret] = useState("");
+  const [rpWebhookSecret, setRpWebhookSecret] = useState("");
 
   const { data: settings } = useQuery<{
     commissionRate: bigint;
@@ -3022,6 +3374,15 @@ function SettingsTab() {
     queryFn: async () => {
       if (!actor) return null;
       return actor.getPlatformSettings();
+    },
+    enabled: !!actor && !actorLoading,
+  });
+
+  const { data: razorpayConfigured } = useQuery<boolean>({
+    queryKey: ["razorpay-configured"],
+    queryFn: async () => {
+      if (!actor) return false;
+      return actor.isRazorpayConfigured();
     },
     enabled: !!actor && !actorLoading,
   });
@@ -3043,6 +3404,26 @@ function SettingsTab() {
     onError: () => toast.error("Failed to update commission rate"),
   });
 
+  const razorpayMutation = useMutation({
+    mutationFn: async () => {
+      if (!actor) throw new Error("Not connected");
+      await actor.setRazorpayConfig({
+        keyId: rpKeyId.trim(),
+        keySecret: rpKeySecret.trim(),
+        webhookSecret: rpWebhookSecret.trim(),
+      });
+    },
+    onSuccess: () => {
+      toast.success("Razorpay configuration saved");
+      setRpKeyId("");
+      setRpKeySecret("");
+      setRpWebhookSecret("");
+      void qc.invalidateQueries({ queryKey: ["razorpay-configured"] });
+    },
+    onError: (e: Error) =>
+      toast.error(e.message || "Failed to save Razorpay config"),
+  });
+
   const handleSave = () => {
     const parsed = Number.parseInt(rate, 10);
     if (Number.isNaN(parsed) || parsed < 1 || parsed > 20) {
@@ -3050,6 +3431,14 @@ function SettingsTab() {
       return;
     }
     updateRateMutation.mutate(BigInt(parsed));
+  };
+
+  const handleRazorpaySave = () => {
+    if (!rpKeyId.trim() || !rpKeySecret.trim() || !rpWebhookSecret.trim()) {
+      toast.error("All Razorpay fields are required");
+      return;
+    }
+    razorpayMutation.mutate();
   };
 
   return (
@@ -3101,6 +3490,105 @@ function SettingsTab() {
               Allowed range: 1%\u201320%
             </p>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* ── Razorpay Config ─────────────────────────────────────── */}
+      <Card className="border border-border">
+        <CardHeader>
+          <div className="flex items-center justify-between gap-4">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <KeyRound className="h-4 w-4 text-primary" />
+              Razorpay Configuration
+            </CardTitle>
+            {razorpayConfigured !== undefined && (
+              <span
+                data-ocid="razorpay-status-badge"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                  razorpayConfigured
+                    ? "border-green-200 bg-green-50 text-green-700 dark:bg-green-900/20 dark:border-green-700 dark:text-green-400"
+                    : "border-amber-200 bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-400"
+                }`}
+              >
+                {razorpayConfigured ? (
+                  <>
+                    <CheckCircle className="h-3 w-3" />
+                    Razorpay: Configured
+                  </>
+                ) : (
+                  <>
+                    <Clock className="h-3 w-3" />
+                    Not Configured
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="rounded-lg border border-blue-200 bg-blue-50/60 px-4 py-3 dark:border-blue-800/40 dark:bg-blue-900/10">
+            <p className="text-xs text-blue-700 dark:text-blue-300">
+              Enter your Razorpay API keys to enable real INR payments via UPI,
+              cards, net banking, Paytm, PhonePe, and Google Pay. Keys are
+              stored securely on the backend.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="rp-key-id" className="text-xs">
+                Key ID <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="rp-key-id"
+                type="text"
+                placeholder="rzp_live_xxxxxxxxxxxx"
+                value={rpKeyId}
+                onChange={(e) => setRpKeyId(e.target.value)}
+                className="font-mono text-sm"
+                data-ocid="razorpay-key-id-input"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rp-key-secret" className="text-xs">
+                Key Secret <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="rp-key-secret"
+                type="password"
+                placeholder="••••••••••••••••••••"
+                value={rpKeySecret}
+                onChange={(e) => setRpKeySecret(e.target.value)}
+                className="font-mono text-sm"
+                data-ocid="razorpay-key-secret-input"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rp-webhook-secret" className="text-xs">
+                Webhook Secret <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="rp-webhook-secret"
+                type="password"
+                placeholder="••••••••••••••••••••"
+                value={rpWebhookSecret}
+                onChange={(e) => setRpWebhookSecret(e.target.value)}
+                className="font-mono text-sm"
+                data-ocid="razorpay-webhook-secret-input"
+              />
+            </div>
+          </div>
+
+          <Button
+            onClick={handleRazorpaySave}
+            disabled={razorpayMutation.isPending}
+            data-ocid="save-razorpay-config-btn"
+            className="bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:from-blue-700 hover:to-purple-700"
+          >
+            {razorpayMutation.isPending
+              ? "Saving\u2026"
+              : "Save Razorpay Config"}
+          </Button>
         </CardContent>
       </Card>
     </div>

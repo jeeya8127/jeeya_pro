@@ -295,6 +295,44 @@ module {
     state.transactions.filter(func(tx) { tx.userId == userId }).toArray();
   };
 
+  // Paginated transaction history for a user.
+  public func getTransactionHistoryPaginated(
+    state : State,
+    userId : Common.UserId,
+    offset : Nat,
+    limit : Nat,
+  ) : {
+    items : [WalletTypes.WalletTransaction];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
+    let all = state.transactions.filter(func(tx : WalletTypes.WalletTransaction) : Bool {
+      tx.userId == userId
+    }).toArray();
+    // Return newest first (reverse)
+    let reversed = all.reverse();
+    let total = reversed.size();
+    let cap = if (limit > 100) 100 else if (limit == 0) 20 else limit;
+    if (offset >= total) {
+      return { items = []; total; offset; limit = cap; hasMore = false };
+    };
+    let endIdx = Nat.min(offset + cap, total);
+    let items = reversed.sliceToArray(offset, endIdx);
+    { items; total; offset; limit = cap; hasMore = endIdx < total };
+  };
+
+  // Credit wallet via Razorpay payment (same as topUp but uses #RazorpayTopUp tx type)
+  public func razorpayTopUp(state : State, userId : Common.UserId, amount : Nat) : WalletTypes.WalletPublic {
+    if (amount == 0) Runtime.trap("Top-up amount must be greater than zero");
+    let wallet = getOrCreateWallet(state, userId);
+    wallet.balance += amount;
+    wallet.lastUpdated := Time.now();
+    addTransaction(state, userId, #RazorpayTopUp, amount, "Razorpay wallet top-up of \u{20B9}" # amount.toText());
+    toPublic(wallet);
+  };
+
   public func getEarningTransactions(state : State, userId : Common.UserId) : [WalletTypes.WalletTransaction] {
     state.transactions.filter(func(tx) { tx.userId == userId and tx.txType == #Earning }).toArray();
   };

@@ -2,6 +2,7 @@ import Map "mo:core/Map";
 import List "mo:core/List";
 import Set "mo:core/Set";
 import Runtime "mo:core/Runtime";
+
 import AccessControl "mo:caffeineai-authorization/access-control";
 import MixinAuthorization "mo:caffeineai-authorization/MixinAuthorization";
 import MixinObjectStorage "mo:caffeineai-object-storage/Mixin";
@@ -19,6 +20,8 @@ import EarningsMixin "mixins/earnings-api";
 import CouponsMixin "mixins/coupons-api";
 import NotificationsMixin "mixins/notifications-api";
 import DisputesMixin "mixins/disputes-reputation-alerts-api";
+import PreviewAIMixin "mixins/preview-ai-razorpay-api";
+import RazorpayMixin "mixins/razorpay-api";
 import NotesLib "lib/notes";
 import PurchasesLib "lib/purchases";
 import FlagsLib "lib/flags";
@@ -30,6 +33,7 @@ import CouponsLib "lib/coupons";
 import SecurityLib "lib/security";
 import NotificationsLib "lib/notifications";
 import DisputesLib "lib/disputes-reputation-alerts";
+import PreviewAILib "lib/preview-ai-razorpay";
 import Common "types/common";
 import NoteTypes "types/notes";
 import PurchaseTypes "types/purchases";
@@ -40,9 +44,10 @@ import RatingTypes "types/ratings";
 import ReferralTypes "types/referral";
 import CouponTypes "types/coupons";
 import DisputeTypes "types/disputes-reputation-alerts";
-import Migration "migration";
+import PARTypes "types/preview-ai-razorpay";
 
-(with migration = Migration.run)
+
+
 actor {
   // Authorization
   let accessControlState = AccessControl.initState();
@@ -141,6 +146,14 @@ actor {
     var nextFraudAlertId = 1;
   };
 
+  // Preview, AI verification, and Razorpay state
+  let parState : PreviewAILib.State = {
+    previewSessions = Map.empty<Text, PARTypes.NotePreviewSession>();
+    aiResults = Map.empty<Common.NoteId, PARTypes.AIVerificationResult>();
+    razorpayOrders = Map.empty<Text, PARTypes.RazorpayOrder>();
+    var razorpayConfig = null;
+  };
+
   // Stripe configuration
   let stripeConfig = { var config : ?Stripe.StripeConfiguration = null };
 
@@ -182,15 +195,17 @@ actor {
 
   // Domain mixins
   include NotesMixin(accessControlState, notesState, walletState);
-  include PurchasesMixin(accessControlState, notesState, purchasesState, stripeConfig, transform, walletState, adminState, couponsState, securityState, notificationsState);
+  include PurchasesMixin(accessControlState, notesState, purchasesState, stripeConfig, transform, walletState, adminState, couponsState, securityState, notificationsState, parState);
   include FlagsMixin(accessControlState, flagsState);
   include AdminMixin(accessControlState, adminState, notes, purchases, walletState, notificationsState, verifiedSellers, notesState, disputesState);
   include WalletMixin(accessControlState, walletState, stripeConfig, transform, securityState);
-  include RatingsMixin(accessControlState, ratingsState, purchasesState, securityState, disputesState);
+  include RatingsMixin(accessControlState, ratingsState, purchasesState, securityState, disputesState, parState);
   include ChatbotMixin(accessControlState, transform);
   include ReferralMixin(accessControlState, referralState, walletState, notificationsState);
   include EarningsMixin(accessControlState, walletState, adminState);
   include CouponsMixin(accessControlState, couponsState, notesState, notificationsState, walletState);
   include NotificationsMixin(accessControlState, notificationsState, walletState);
-  include DisputesMixin(accessControlState, disputesState, notes, purchases, walletState, notificationsState);
+  include DisputesMixin(accessControlState, disputesState, notes, purchases, walletState, notificationsState, parState);
+  include PreviewAIMixin(accessControlState, parState, notes, walletState, disputesState.sellerReputations, notificationsState, transform);
+  include RazorpayMixin(accessControlState, parState, notesState, purchasesState, walletState, adminState, notificationsState, transform);
 };

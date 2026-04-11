@@ -14,6 +14,15 @@ export class ExternalBlob {
     static fromBytes(blob: Uint8Array<ArrayBuffer>): ExternalBlob;
     withUploadProgress(onProgress: (percentage: number) => void): ExternalBlob;
 }
+export interface RazorpayOrderPublic {
+    status: RazorpayOrderStatus;
+    noteId: NoteId;
+    createdAt: Timestamp;
+    orderId: string;
+    currency: string;
+    buyerId: UserId;
+    amount: bigint;
+}
 export interface TransformationOutput {
     status: bigint;
     body: Uint8Array;
@@ -54,6 +63,7 @@ export interface ReferralStats {
 }
 export interface NoteFilter {
     subject?: string;
+    pagination?: PaginationInput;
     collegeName?: string;
     featuredOnly?: boolean;
     maxPrice?: bigint;
@@ -180,6 +190,10 @@ export interface AdminStats {
     commissionRate: bigint;
     totalRevenue: bigint;
 }
+export interface PaginationInput {
+    offset: bigint;
+    limit: bigint;
+}
 export interface ExamTypeLabel {
     displayName: string;
     category: string;
@@ -228,9 +242,12 @@ export type FlagReportId = bigint;
 export interface SellerReputationPublic {
     totalRatings: bigint;
     lastCalculated: Timestamp;
+    trustScore: bigint;
     disputeCount: bigint;
     successfulDisputeCount: bigint;
+    trustBadge: TrustBadge;
     hasWarning: boolean;
+    salesCount: bigint;
     sellerId: UserId;
     avgRating: number;
 }
@@ -250,6 +267,16 @@ export interface UserRecord {
     role: string;
     isSuspended: boolean;
 }
+export interface AIVerificationResult {
+    flags: Array<string>;
+    noteId: NoteId;
+    relevanceScore: bigint;
+    qualityScore: bigint;
+    checkedAt: Timestamp;
+    confidence: bigint;
+    warningIssued: boolean;
+    passed: boolean;
+}
 export interface CreateNoteInput {
     title: string;
     subject: string;
@@ -259,6 +286,13 @@ export interface CreateNoteInput {
     price: bigint;
     examType: ExamType;
     courseType?: string;
+}
+export interface NotePreviewSession {
+    startedAt: Timestamp;
+    expiresAt: Timestamp;
+    isExpired: boolean;
+    noteId: NoteId;
+    userId: UserId;
 }
 export type FraudAlertId = bigint;
 export interface TransformationInput {
@@ -351,6 +385,11 @@ export interface NotifPublic {
     message: string;
 }
 export type PurchaseId = bigint;
+export interface RazorpayConfig {
+    webhookSecret: string;
+    keyId: string;
+    keySecret: string;
+}
 export enum DisputeReason {
     plagiarized = "plagiarized",
     other = "other",
@@ -492,12 +531,24 @@ export enum PayoutStatus {
     processing = "processing",
     failed = "failed"
 }
+export enum RazorpayOrderStatus {
+    created = "created",
+    attempted = "attempted",
+    paid = "paid",
+    failed = "failed"
+}
+export enum TrustBadge {
+    verified = "verified",
+    trusted = "trusted",
+    newSeller = "newSeller"
+}
 export enum TxType {
     ReferralBonus = "ReferralBonus",
     Withdrawal = "Withdrawal",
     TopUp = "TopUp",
     FeaturedListing = "FeaturedListing",
     Purchase = "Purchase",
+    RazorpayTopUp = "RazorpayTopUp",
     Earning = "Earning"
 }
 export enum UserRole {
@@ -514,7 +565,13 @@ export interface backendInterface {
         err: string;
     }>;
     adminCreateFraudAlert(sellerId: UserId, reason: string, disputeCount: bigint): Promise<FraudAlertPublic>;
-    adminListAllDisputes(): Promise<Array<DisputePublic>>;
+    adminListAllDisputes(offset: bigint, limit: bigint): Promise<{
+        total: bigint;
+        hasMore: boolean;
+        offset: bigint;
+        limit: bigint;
+        items: Array<DisputePublic>;
+    }>;
     adminListFraudAlerts(resolvedOnly: boolean | null): Promise<Array<FraudAlertPublic>>;
     adminResolveDispute(input: ResolveDisputeInput): Promise<boolean>;
     adminResolveFraudAlert(alertId: FraudAlertId): Promise<boolean>;
@@ -570,6 +627,7 @@ export interface backendInterface {
         err: string;
     }>;
     createRating(input: CreateRatingInput): Promise<RatingPublic>;
+    createRazorpayOrder(noteId: NoteId): Promise<RazorpayOrderPublic>;
     createWalletTopUpSession(amount: bigint): Promise<{
         __kind__: "ok";
         ok: {
@@ -597,19 +655,32 @@ export interface backendInterface {
         err: string;
     }>;
     flagNote(input: FlagNoteInput): Promise<FlagReportPublic>;
+    getAIVerificationResult(noteId: NoteId): Promise<AIVerificationResult | null>;
     getAdminStats(): Promise<AdminStats>;
     getAllWithdrawals(): Promise<Array<WithdrawalRequest>>;
     getAverageRating(noteId: NoteId): Promise<bigint | null>;
     getCallerUserRole(): Promise<UserRole>;
     getColleges(): Promise<Array<string>>;
     getCommissionRecords(): Promise<Array<CommissionRecord>>;
-    getDisputesAgainstMe(): Promise<Array<DisputePublic>>;
+    getDisputesAgainstMe(offset: bigint, limit: bigint): Promise<{
+        total: bigint;
+        hasMore: boolean;
+        offset: bigint;
+        limit: bigint;
+        items: Array<DisputePublic>;
+    }>;
     getEarningTransactions(): Promise<Array<WalletTransaction>>;
     getEarnings(): Promise<bigint>;
     getExamTypeLabels(): Promise<Array<ExamTypeLabel>>;
     getFeaturedNotes(): Promise<Array<NotePublic>>;
     getFlagReports(): Promise<Array<FlagReportPublic>>;
-    getMyDisputes(): Promise<Array<DisputePublic>>;
+    getMyDisputes(offset: bigint, limit: bigint): Promise<{
+        total: bigint;
+        hasMore: boolean;
+        offset: bigint;
+        limit: bigint;
+        items: Array<DisputePublic>;
+    }>;
     getMyEarningsTrend(numWeeks: bigint): Promise<EarningsTrend>;
     getMyNotifications(): Promise<Array<NotifPublic>>;
     getMyPurchases(): Promise<Array<Purchase>>;
@@ -618,6 +689,7 @@ export interface backendInterface {
     getMyWallet(): Promise<WalletPublic>;
     getMyWithdrawalRequests(): Promise<Array<WithdrawalRequest>>;
     getNoteById(noteId: NoteId): Promise<NotePublic | null>;
+    getNotePreviewSession(noteId: NoteId): Promise<NotePreviewSession | null>;
     getNoteRejection(noteId: NoteId): Promise<NoteRejection | null>;
     getNotesByCategory(examType: ExamType): Promise<Array<NotePublic>>;
     getNotesByCollege(collegeName: string): Promise<Array<NotePublic>>;
@@ -634,19 +706,50 @@ export interface backendInterface {
         discountPercent: bigint;
     }>>;
     getRatingsForNote(noteId: NoteId): Promise<Array<RatingPublic>>;
+    getRazorpayOrder(orderId: string): Promise<RazorpayOrderPublic | null>;
     getSellerNotes(sellerId: UserId): Promise<Array<NotePublic>>;
+    getSellerNotesPaginated(sellerId: UserId, offset: bigint, limit: bigint): Promise<{
+        total: bigint;
+        hasMore: boolean;
+        offset: bigint;
+        limit: bigint;
+        items: Array<NotePublic>;
+    }>;
     getSellerReputation(sellerId: UserId): Promise<SellerReputationPublic>;
+    getSellerTrust(sellerId: UserId): Promise<SellerReputationPublic | null>;
     getSellerVerifiedAt(userId: UserId): Promise<Timestamp | null>;
     getStripeSessionStatus(sessionId: string): Promise<StripeSessionStatus>;
-    getTransactionHistory(): Promise<Array<WalletTransaction>>;
+    getTransactionHistory(offset: bigint | null, limit: bigint | null): Promise<{
+        total: bigint;
+        hasMore: boolean;
+        offset: bigint;
+        limit: bigint;
+        items: Array<WalletTransaction>;
+    }>;
     getUserByReferralCode(code: string): Promise<UserId | null>;
     isCallerAdmin(): Promise<boolean>;
+    isNotePreviewActive(noteId: NoteId): Promise<boolean>;
+    isRazorpayConfigured(): Promise<boolean>;
     isSellerVerified(userId: UserId): Promise<boolean>;
     isStripeConfigured(): Promise<boolean>;
     listAllCoupons(): Promise<Array<CouponCodePublic>>;
     listAllUsers(input: ListUsersInput): Promise<Array<UserRecord>>;
     listMyNotes(): Promise<Array<NotePublic>>;
     listNotes(filter: NoteFilter): Promise<Array<NotePublic>>;
+    listNotesPaginated(filter: NoteFilter, offset: bigint | null, limit: bigint | null): Promise<{
+        total: bigint;
+        hasMore: boolean;
+        offset: bigint;
+        limit: bigint;
+        items: Array<NotePublic>;
+    }>;
+    listNotesWithAIFlags(input: PaginationInput): Promise<{
+        total: bigint;
+        hasMore: boolean;
+        offset: bigint;
+        limit: bigint;
+        items: Array<AIVerificationResult>;
+    }>;
     markAllNotificationsRead(): Promise<void>;
     markNoteFeatured(noteId: NoteId, isFeatured: boolean): Promise<void>;
     markNotificationRead(notifId: bigint): Promise<void>;
@@ -666,6 +769,7 @@ export interface backendInterface {
     }>;
     purchaseNote(noteId: NoteId): Promise<PurchaseResult>;
     purchaseWithCoupon(noteId: NoteId, couponCode: string): Promise<PurchaseResult>;
+    recalcSellerTrust(sellerId: UserId): Promise<void>;
     reinstateUser(targetUserId: UserId): Promise<void>;
     rejectNote(noteId: NoteId, reason: string): Promise<void>;
     rejectWithdrawal(requestId: WithdrawalRequestId, reason: string): Promise<{
@@ -696,7 +800,9 @@ export interface backendInterface {
     }>;
     sellerHasReputationWarning(sellerId: UserId): Promise<boolean>;
     sendBroadcastNotification(title: string, message: string): Promise<void>;
+    setRazorpayConfig(config: RazorpayConfig): Promise<void>;
     setStripeConfiguration(config: StripeConfiguration): Promise<void>;
+    startNotePreview(noteId: NoteId): Promise<NotePreviewSession>;
     submitFlagReport(input: FlagNoteInput): Promise<FlagReportPublic>;
     suspendUser(targetUserId: UserId): Promise<void>;
     transform(input: TransformationInput): Promise<TransformationOutput>;
@@ -704,5 +810,7 @@ export interface backendInterface {
     updateCommissionRate(newRate: bigint): Promise<PlatformSettings>;
     updateNote(input: UpdateNoteInput): Promise<NotePublic>;
     validateCoupon(code: string, noteId: NoteId): Promise<CouponValidationResult>;
+    verifyNoteWithAI(noteId: NoteId): Promise<AIVerificationResult>;
+    verifyRazorpayPayment(orderId: string, paymentId: string, razorpaySignature: string): Promise<boolean>;
     verifySeller(userId: UserId): Promise<void>;
 }

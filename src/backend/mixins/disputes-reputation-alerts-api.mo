@@ -1,6 +1,7 @@
 import Map "mo:core/Map";
 import List "mo:core/List";
 import Runtime "mo:core/Runtime";
+import Time "mo:core/Time";
 import AccessControl "mo:caffeineai-authorization/access-control";
 import Common "../types/common";
 import T "../types/disputes-reputation-alerts";
@@ -9,6 +10,7 @@ import PurchaseTypes "../types/purchases";
 import Lib "../lib/disputes-reputation-alerts";
 import WalletLib "../lib/wallet";
 import NotificationsLib "../lib/notifications";
+import PreviewAILib "../lib/preview-ai-razorpay";
 
 mixin (
   accessControlState : AccessControl.AccessControlState,
@@ -17,6 +19,7 @@ mixin (
   purchases : Map.Map<Common.PurchaseId, PurchaseTypes.Purchase>,
   walletState : WalletLib.State,
   notificationsState : NotificationsLib.State,
+  parState : PreviewAILib.State,
 ) {
 
   // ── Buyer: File a dispute ─────────────────────────────────────────────────
@@ -52,10 +55,16 @@ mixin (
     Lib.toDisputePublic(dispute);
   };
 
-  /// Buyer views their own disputes
-  public shared query ({ caller }) func getMyDisputes() : async [T.DisputePublic] {
-    if (caller.isAnonymous()) return [];
-    Lib.listDisputesByBuyer(disputesState, caller);
+  /// Buyer views their own disputes (paginated)
+  public shared query ({ caller }) func getMyDisputes(offset : Nat, limit : Nat) : async {
+    items : [T.DisputePublic];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
+    if (caller.isAnonymous()) return { items = []; total = 0; offset; limit; hasMore = false };
+    Lib.listDisputesByBuyerPaginated(disputesState, caller, offset, limit);
   };
 
   // ── Seller: Respond to a dispute ─────────────────────────────────────────
@@ -72,20 +81,32 @@ mixin (
     Lib.respondToDispute(disputesState, caller, disputeId, response);
   };
 
-  /// Seller views disputes against their notes
-  public shared query ({ caller }) func getDisputesAgainstMe() : async [T.DisputePublic] {
-    if (caller.isAnonymous()) return [];
-    Lib.listDisputesBySeller(disputesState, caller);
+  /// Seller views disputes against their notes (paginated)
+  public shared query ({ caller }) func getDisputesAgainstMe(offset : Nat, limit : Nat) : async {
+    items : [T.DisputePublic];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
+    if (caller.isAnonymous()) return { items = []; total = 0; offset; limit; hasMore = false };
+    Lib.listDisputesBySellerPaginated(disputesState, caller, offset, limit);
   };
 
   // ── Admin: Dispute management (manual review only, no auto-refund) ────────
 
-  /// Admin lists all disputes across the platform
-  public shared query ({ caller }) func adminListAllDisputes() : async [T.DisputePublic] {
+  /// Admin lists all disputes across the platform (paginated)
+  public shared query ({ caller }) func adminListAllDisputes(offset : Nat, limit : Nat) : async {
+    items : [T.DisputePublic];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
     if (not AccessControl.isAdmin(accessControlState, caller)) {
       Runtime.trap("Unauthorized: Only admins can list all disputes");
     };
-    Lib.listAllDisputes(disputesState);
+    Lib.listAllDisputesPaginated(disputesState, offset, limit);
   };
 
   /// Admin resolves a dispute — sets status and records decision.
@@ -102,8 +123,9 @@ mixin (
       case null false;
       case (?d) {
         let wasApproved = input.status == #approved;
-        // Update seller reputation
+        // Update seller reputation and trust score
         Lib.updateReputationDispute(disputesState, d.sellerId, wasApproved);
+        PreviewAILib.recalcTrustScore(parState, disputesState.sellerReputations, d.sellerId, Time.now());
         if (wasApproved) {
           // Find original purchase amount for this purchase
           let purchaseAmt = switch (purchases.get(d.purchaseId)) {

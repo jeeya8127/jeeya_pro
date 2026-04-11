@@ -1,4 +1,5 @@
 import Runtime "mo:core/Runtime";
+import Nat "mo:core/Nat";
 import Time "mo:core/Time";
 import Debug "mo:core/Debug";
 import AccessControl "mo:caffeineai-authorization/access-control";
@@ -75,6 +76,24 @@ mixin (
     NotesLib.listNotes(notesState, filter);
   };
 
+  // Paginated note listing — returns items slice + total + hasMore.
+  // offset defaults to 0, limit defaults to 20 (max 50).
+  public query func listNotesPaginated(
+    filter : NoteTypes.NoteFilter,
+    offset : ?Nat,
+    limit : ?Nat,
+  ) : async {
+    items : [NoteTypes.NotePublic];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
+    let off = switch (offset) { case null 0; case (?o) o };
+    let lim = switch (limit) { case null 20; case (?l) l };
+    NotesLib.listNotesPaginated(notesState, filter, off, lim);
+  };
+
   public query func getNoteById(noteId : Common.NoteId) : async ?NoteTypes.NotePublic {
     NotesLib.getNoteById(notesState, noteId);
   };
@@ -85,6 +104,27 @@ mixin (
 
   public query ({ caller }) func getSellerNotes(sellerId : Common.UserId) : async [NoteTypes.NotePublic] {
     NotesLib.getSellerNotes(notesState, sellerId);
+  };
+
+  // Paginated variant for seller notes.
+  public query func getSellerNotesPaginated(
+    sellerId : Common.UserId,
+    offset : Nat,
+    limit : Nat,
+  ) : async {
+    items : [NoteTypes.NotePublic];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
+    let all = NotesLib.getSellerNotes(notesState, sellerId);
+    let total = all.size();
+    let cap = if (limit > 50) 50 else if (limit == 0) 20 else limit;
+    if (offset >= total) return { items = []; total; offset; limit = cap; hasMore = false };
+    let endIdx = Nat.min(offset + cap, total);
+    let items = all.sliceToArray(offset, endIdx);
+    { items; total; offset; limit = cap; hasMore = endIdx < total };
   };
 
   public query func getNotesByCollege(collegeName : Text) : async [NoteTypes.NotePublic] {

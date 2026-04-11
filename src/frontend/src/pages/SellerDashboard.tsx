@@ -7,9 +7,13 @@ import { NoteApprovalStatus } from "@/backend";
 type BackendWithVerification = Backend & {
   isSellerVerified(userId: { toText: () => string }): Promise<boolean>;
 };
+import { AiVerificationBadge } from "@/components/AiScoreBadge";
+import { DisputeTimeline } from "@/components/DisputeTimeline";
 import { EmptyState } from "@/components/EmptyState";
 import { ExamBadge } from "@/components/ExamBadge";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { PaginationControls } from "@/components/PaginationControls";
+import { SellerTrustBadge } from "@/components/TrustBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -96,6 +100,7 @@ import {
   BookOpen,
   CheckCircle2 as CheckCircle,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Download,
   Edit2,
@@ -105,9 +110,11 @@ import {
   IndianRupee,
   Layers,
   Loader2,
+  MessageSquare,
   Plus,
   Receipt,
   RefreshCw,
+  Scale,
   ShieldCheck,
   ShoppingCart,
   Star,
@@ -2147,10 +2154,307 @@ function DashboardStatsSkeleton() {
   );
 }
 
+// ─── Dispute Status Helpers ───────────────────────────────────────────────────
+
+const DISPUTE_STATUS_LABELS: Record<string, string> = {
+  open: "Open",
+  responded: "Responded",
+  adminReview: "Admin Review",
+  resolvedRefunded: "Resolved — Refunded",
+  resolvedRejected: "Resolved — Rejected",
+  approved: "Resolved — Refunded",
+  rejected: "Resolved — Rejected",
+};
+
+function getDisputeStatusLabel(status: string): string {
+  return DISPUTE_STATUS_LABELS[status] ?? status;
+}
+
+function DisputeStatusBadge({ status }: { status: string }) {
+  const label = getDisputeStatusLabel(status);
+  if (
+    status === "resolvedRefunded" ||
+    status === "approved" ||
+    status === "resolved"
+  ) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:border-emerald-700 dark:text-emerald-400">
+        <CheckCircle className="w-3 h-3" />
+        {label}
+      </span>
+    );
+  }
+  if (status === "resolvedRejected" || status === "rejected") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-900/30 dark:border-red-700 dark:text-red-400">
+        <XCircle className="w-3 h-3" />
+        {label}
+      </span>
+    );
+  }
+  if (status === "adminReview") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:border-purple-700 dark:text-purple-400">
+        <Scale className="w-3 h-3" />
+        {label}
+      </span>
+    );
+  }
+  if (status === "responded") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-900/30 dark:border-blue-700 dark:text-blue-400">
+        <MessageSquare className="w-3 h-3" />
+        {label}
+      </span>
+    );
+  }
+  // open / default
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-900/30 dark:border-amber-700 dark:text-amber-400">
+      <AlertCircle className="w-3 h-3" />
+      {label}
+    </span>
+  );
+}
+
+const DISPUTE_REASON_LABELS: Record<string, string> = {
+  plagiarized: "Plagiarism / Copied",
+  notAsDescribed: "Not As Described",
+  poorQuality: "Poor Quality",
+  technicalIssues: "Technical Issues",
+  other: "Other",
+};
+
+// ─── Dispute History Tab ──────────────────────────────────────────────────────
+
+const DISPUTE_PAGE_SIZE = 10;
+type DisputeFilter = "all" | "open" | "resolved";
+
+function DisputeHistoryTab() {
+  const { actor } = useBackend();
+  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<DisputeFilter>("all");
+  const [expandedId, setExpandedId] = useState<bigint | null>(null);
+
+  const offset = (page - 1) * DISPUTE_PAGE_SIZE;
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["disputes-against-me", page],
+    queryFn: async () => {
+      if (!actor) return { items: [], total: BigInt(0), hasMore: false };
+      return actor.getDisputesAgainstMe(
+        BigInt(offset),
+        BigInt(DISPUTE_PAGE_SIZE),
+      );
+    },
+    enabled: !!actor,
+  });
+
+  const allItems = data?.items ?? [];
+  const total = Number(data?.total ?? 0);
+  const totalPages = Math.ceil(total / DISPUTE_PAGE_SIZE);
+
+  const filteredItems = allItems.filter((d) => {
+    if (filter === "all") return true;
+    const s = String(d.status);
+    if (filter === "open")
+      return s === "open" || s === "responded" || s === "adminReview";
+    return (
+      s === "resolved" ||
+      s === "resolvedRefunded" ||
+      s === "resolvedRejected" ||
+      s === "approved" ||
+      s === "rejected"
+    );
+  });
+
+  return (
+    <div className="space-y-5" data-ocid="dispute-history-tab">
+      {/* Filter bar */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs text-muted-foreground font-medium">
+          Filter:
+        </span>
+        {(["all", "open", "resolved"] as DisputeFilter[]).map((f) => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => {
+              setFilter(f);
+              setPage(1);
+            }}
+            className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors ${
+              filter === f
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-border/80"
+            }`}
+            data-ocid={`dispute-filter-${f}`}
+          >
+            {f === "all" ? "All Disputes" : f === "open" ? "Open" : "Resolved"}
+          </button>
+        ))}
+        {total > 0 && (
+          <span className="ml-auto text-xs text-muted-foreground">
+            {total} dispute{total !== 1 ? "s" : ""} total
+          </span>
+        )}
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-3">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="rounded-xl border border-border bg-card p-4 space-y-2"
+            >
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-32" />
+              <div className="flex gap-2 mt-1">
+                <Skeleton className="h-6 w-20 rounded-full" />
+                <Skeleton className="h-6 w-16 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div
+          className="rounded-xl border border-border bg-card py-14 text-center"
+          data-ocid="disputes-empty-state"
+        >
+          <Scale className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-sm font-semibold text-muted-foreground">
+            {filter === "all"
+              ? "No disputes filed against you"
+              : filter === "open"
+                ? "No open disputes"
+                : "No resolved disputes"}
+          </p>
+          <p className="text-xs text-muted-foreground/60 mt-1">
+            Buyer disputes for your notes will appear here when filed.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredItems.map((dispute) => {
+            const isExpanded = expandedId === dispute.id;
+            const statusStr = String(dispute.status);
+            const isResolved =
+              statusStr === "resolved" ||
+              statusStr === "resolvedRefunded" ||
+              statusStr === "resolvedRejected" ||
+              statusStr === "approved" ||
+              statusStr === "rejected";
+
+            return (
+              <motion.div
+                key={dispute.id.toString()}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`rounded-xl border bg-card overflow-hidden transition-colors ${
+                  isResolved
+                    ? "border-border/60"
+                    : "border-amber-200/60 dark:border-amber-700/40"
+                }`}
+                data-ocid={`dispute-card-${dispute.id}`}
+              >
+                {/* Card header — always visible */}
+                <button
+                  type="button"
+                  className="w-full px-5 py-4 text-left hover:bg-muted/30 transition-colors"
+                  onClick={() => setExpandedId(isExpanded ? null : dispute.id)}
+                  aria-expanded={isExpanded}
+                  data-ocid={`dispute-expand-${dispute.id}`}
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                        <p className="text-sm font-semibold text-foreground">
+                          Dispute #{dispute.id.toString()}
+                        </p>
+                        <DisputeStatusBadge status={statusStr} />
+                      </div>
+                      <p className="text-xs text-muted-foreground line-clamp-1 mb-1.5">
+                        Reason:{" "}
+                        <span className="text-foreground font-medium">
+                          {DISPUTE_REASON_LABELS[String(dispute.reason)] ??
+                            String(dispute.reason)}
+                        </span>
+                      </p>
+                      {dispute.description && (
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          "{dispute.description}"
+                        </p>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right space-y-1">
+                      <p className="text-xs text-muted-foreground">
+                        Note #{dispute.noteId.toString()}
+                      </p>
+                      <ChevronDown
+                        className={`w-4 h-4 text-muted-foreground ml-auto transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                      />
+                    </div>
+                  </div>
+                </button>
+
+                {/* Expanded timeline */}
+                <AnimatePresence>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.22 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="px-5 pb-5 pt-2 border-t border-border/60 bg-muted/10">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+                          Dispute Timeline
+                        </p>
+                        <DisputeTimeline dispute={dispute} />
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <PaginationControls
+          currentPage={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          className="mt-4"
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── AI Score cell (per-note lazy fetch) ─────────────────────────────────────
+
+function NoteAiScore({ noteId }: { noteId: bigint }) {
+  const { actor } = useBackend();
+  const { data: result } = useQuery({
+    queryKey: ["ai-verification", noteId.toString()],
+    queryFn: async () => {
+      if (!actor) return null;
+      return actor.getAIVerificationResult(noteId);
+    },
+    enabled: !!actor,
+    staleTime: 5 * 60_000,
+  });
+  if (!result) return null;
+  return <AiVerificationBadge result={result} className="justify-center" />;
+}
+
 // ─── Upload Panel Tabs ────────────────────────────────────────────────────────
 
 type UploadTab = "single" | "bulk";
-type DashboardTab = "overview" | "my-notes";
+type DashboardTab = "overview" | "my-notes" | "disputes";
 
 // ─── Reputation Panel ─────────────────────────────────────────────────────────
 
@@ -2285,6 +2589,17 @@ export function SellerDashboardPage() {
     },
     enabled: !!actor && !!identity && !actorLoading && isAuthenticated,
     staleTime: 30_000,
+  });
+
+  // Seller trust (trustScore + trustBadge)
+  const { data: sellerTrust } = useQuery<SellerReputationPublic | null>({
+    queryKey: ["seller-trust", identity?.getPrincipal().toText()],
+    queryFn: async () => {
+      if (!actor || !identity) return null;
+      return actor.getSellerTrust(identity.getPrincipal());
+    },
+    enabled: !!actor && !!identity && !actorLoading && isAuthenticated,
+    staleTime: 60_000,
   });
 
   const toggleActive = useMutation({
@@ -2468,7 +2783,7 @@ export function SellerDashboardPage() {
           <DashboardStatsSkeleton />
         ) : (
           <motion.div
-            className="grid grid-cols-2 md:grid-cols-4 gap-4"
+            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
@@ -2497,12 +2812,56 @@ export function SellerDashboardPage() {
               value={totalSales}
               colorClass="text-primary"
             />
+            <StatCard
+              icon={Star}
+              label="Trust Score"
+              value={
+                sellerTrust ? `${Number(sellerTrust.trustScore)}/100` : "—"
+              }
+              colorClass="text-accent"
+            />
           </motion.div>
         )}
 
         {/* Reputation */}
         {!isPageLoading && reputation && (
           <ReputationPanel reputation={reputation} />
+        )}
+
+        {/* Seller Trust Badge */}
+        {!isPageLoading && sellerTrust && (
+          <div
+            className="rounded-xl border border-border bg-card px-5 py-4 flex items-center gap-4"
+            data-ocid="seller-trust-badge-panel"
+          >
+            <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+              <Star className="w-5 h-5 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-3 flex-wrap mb-1">
+                <p className="font-semibold text-sm text-foreground">
+                  Seller Trust Status
+                </p>
+                <SellerTrustBadge reputation={sellerTrust} />
+              </div>
+              <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+                <span>
+                  Trust score:{" "}
+                  <span className="text-foreground font-semibold">
+                    {Number(sellerTrust.trustScore)}/100
+                  </span>
+                </span>
+                <span>{Number(sellerTrust.salesCount)} sales</span>
+                <span>{Number(sellerTrust.disputeCount)} disputes</span>
+                {sellerTrust.avgRating > 0 && (
+                  <span className="flex items-center gap-1">
+                    <Star className="w-3 h-3 text-amber-500" />
+                    {sellerTrust.avgRating.toFixed(1)} avg rating
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Verification Status */}
@@ -2611,7 +2970,7 @@ export function SellerDashboardPage() {
         {/* Tab Switcher: Overview / My Notes */}
         <div>
           <div
-            className="flex items-center gap-1 bg-muted rounded-lg p-1 w-fit mb-6"
+            className="flex items-center gap-1 bg-muted rounded-lg p-1 w-fit mb-6 flex-wrap"
             data-ocid="dashboard-tabs"
           >
             <button
@@ -2641,6 +3000,15 @@ export function SellerDashboardPage() {
                   {pendingNotes.length} pending
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-md transition-colors ${dashTab === "disputes" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              onClick={() => setDashTab("disputes")}
+              data-ocid="dash-tab-disputes"
+            >
+              <Scale className="w-3.5 h-3.5" />
+              Dispute History
             </button>
           </div>
 
@@ -2681,13 +3049,42 @@ export function SellerDashboardPage() {
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.3 }}
                   >
-                    <NotesTable
-                      notes={approvedNotes}
-                      onEdit={setEditingNote}
-                      onDelete={setDeletingNote}
-                      onToggle={(note) => toggleActive.mutate(note)}
-                      onFeature={(note) => featureNote.mutate(note)}
-                    />
+                    <div className="rounded-xl border border-border bg-card overflow-hidden shadow-subtle">
+                      {/* AI badge legend */}
+                      <div className="px-4 py-2 bg-muted/20 border-b border-border/60 flex items-center gap-2 text-xs text-muted-foreground">
+                        <ShieldCheck className="w-3.5 h-3.5 text-primary/70 shrink-0" />
+                        AI verification scores shown for checked notes
+                      </div>
+                      <NotesTable
+                        notes={approvedNotes}
+                        onEdit={setEditingNote}
+                        onDelete={setDeletingNote}
+                        onToggle={(note) => toggleActive.mutate(note)}
+                        onFeature={(note) => featureNote.mutate(note)}
+                      />
+                      {/* AI scores per note */}
+                      {approvedNotes.length > 0 && (
+                        <div className="border-t border-border/60 px-4 py-3 space-y-1.5">
+                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                            AI Verification Results
+                          </p>
+                          <div className="flex flex-wrap gap-3">
+                            {approvedNotes.map((note) => (
+                              <div
+                                key={note.id.toString()}
+                                className="flex items-center gap-2 text-xs min-w-0"
+                                data-ocid={`ai-score-row-${note.id}`}
+                              >
+                                <span className="text-muted-foreground truncate max-w-[120px]">
+                                  {note.title}
+                                </span>
+                                <NoteAiScore noteId={note.id} />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </motion.div>
                 )}
               </div>
@@ -2777,6 +3174,21 @@ export function SellerDashboardPage() {
                   />
                 </motion.div>
               )}
+            </div>
+          )}
+
+          {dashTab === "disputes" && (
+            <div>
+              <div className="flex items-center justify-between mb-5">
+                <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2">
+                  <Scale className="w-5 h-5 text-muted-foreground" />
+                  Dispute History
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Full dispute timeline visible to both parties
+                </p>
+              </div>
+              <DisputeHistoryTab />
             </div>
           )}
         </div>

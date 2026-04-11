@@ -5,20 +5,31 @@ import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { useBackend } from "@/hooks/use-backend";
 import { useInternetIdentity } from "@caffeineai/core-infrastructure";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import {
   AlertTriangle,
   ArrowLeft,
   BookOpen,
+  Clock,
   Lock,
   ShieldAlert,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+// ─── Preview mode detection ────────────────────────────────────────────────────
+function useIsPreviewMode() {
+  const search = useSearch({ strict: false }) as Record<string, string>;
+  return search.preview === "true";
+}
 
 // ─── Anti-capture hook ────────────────────────────────────────────────────────
 function useAntiCapture() {
   useEffect(() => {
-    // Block Screen Capture API
     if (navigator.mediaDevices?.getDisplayMedia) {
       navigator.mediaDevices.getDisplayMedia = () => {
         const err = new DOMException(
@@ -30,23 +41,19 @@ function useAntiCapture() {
     }
 
     const blocked = new Set(["PrintScreen"]);
-
     const onKeydown = (e: KeyboardEvent) => {
       if (blocked.has(e.code)) {
         e.preventDefault();
         return;
       }
-      // Block Print & Save
       if (e.ctrlKey && (e.key === "p" || e.key === "s")) {
         e.preventDefault();
         return;
       }
-      // Block macOS screenshot shortcuts
       if (e.metaKey && e.shiftKey && (e.key === "3" || e.key === "4")) {
         e.preventDefault();
         return;
       }
-      // Block Copy & Cut
       if ((e.ctrlKey || e.metaKey) && (e.key === "c" || e.key === "x")) {
         e.preventDefault();
       }
@@ -83,6 +90,100 @@ function useSessionTimeout(onTimeout: () => void, minutes = 30) {
   }, [reset]);
 }
 
+// ─── Preview countdown timer ──────────────────────────────────────────────────
+function PreviewTimer({
+  expiresAt,
+  onExpire,
+}: { expiresAt: bigint; onExpire: () => void }) {
+  const [remaining, setRemaining] = useState<number>(() => {
+    const ms = Number(expiresAt) / 1_000_000 - Date.now();
+    return Math.max(0, Math.floor(ms / 1000));
+  });
+
+  useEffect(() => {
+    if (remaining <= 0) {
+      onExpire();
+      return;
+    }
+    const interval = setInterval(() => {
+      setRemaining((prev) => {
+        const next = prev - 1;
+        if (next <= 0) {
+          clearInterval(interval);
+          onExpire();
+          return 0;
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [remaining, onExpire]);
+
+  const minutes = Math.floor(remaining / 60);
+  const seconds = remaining % 60;
+  const isUrgent = remaining <= 60;
+
+  return (
+    <div
+      className={`flex items-center gap-2 px-3 py-2 rounded-full border text-xs font-semibold shrink-0 ${
+        isUrgent
+          ? "bg-destructive/10 text-destructive border-destructive/30 animate-pulse"
+          : "bg-amber-400/10 text-amber-700 border-amber-400/30 dark:text-amber-400"
+      }`}
+      data-ocid="preview-countdown"
+      aria-live="polite"
+    >
+      <Clock className="w-3.5 h-3.5 shrink-0" />
+      <span>
+        Preview:{" "}
+        <span className="tabular-nums">
+          {minutes}:{String(seconds).padStart(2, "0")}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+// ─── Preview expired screen ───────────────────────────────────────────────────
+function PreviewExpired({ id }: { id: string }) {
+  const navigate = useNavigate();
+  return (
+    <div
+      data-ocid="viewer-preview-expired"
+      className="flex flex-col items-center justify-center min-h-[70vh] gap-6 p-8 text-center"
+    >
+      <div className="w-20 h-20 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shadow-subtle">
+        <Clock className="w-10 h-10 text-amber-500" />
+      </div>
+      <div className="space-y-2 max-w-md">
+        <h2 className="text-2xl font-display font-bold text-foreground">
+          Preview Expired
+        </h2>
+        <p className="text-muted-foreground leading-relaxed">
+          Your 5-minute preview has ended. Purchase this note to get full,
+          permanent access.
+        </p>
+      </div>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Button
+          variant="outline"
+          onClick={() => navigate({ to: "/marketplace" })}
+          data-ocid="preview-expired-browse"
+        >
+          Browse Marketplace
+        </Button>
+        <Button
+          className="bg-accent text-accent-foreground hover:bg-accent/90"
+          onClick={() => navigate({ to: "/note/$id", params: { id } })}
+          data-ocid="preview-expired-buy-cta"
+        >
+          Purchase This Note
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Watermark grid ────────────────────────────────────────────────────────────
 const WATERMARK_CELLS = Array.from({ length: 8 }, (_, row) =>
   Array.from({ length: 5 }, (__, col) => ({
@@ -95,10 +196,7 @@ const WATERMARK_CELLS = Array.from({ length: 8 }, (_, row) =>
 function WatermarkOverlay({
   username,
   principalId,
-}: {
-  username: string;
-  principalId: string;
-}) {
+}: { username: string; principalId: string }) {
   const stamp = useMemo(
     () =>
       new Date().toLocaleString("en-IN", {
@@ -147,18 +245,19 @@ function WatermarkOverlay({
 }
 
 // ─── Protection notice banner ─────────────────────────────────────────────────
-function ProtectionBanner() {
+function ProtectionBanner({ isPreview }: { isPreview?: boolean }) {
   return (
     <div
-      className="flex items-center gap-2.5 px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-800"
+      className="flex items-center gap-2.5 px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-800 text-xs font-medium leading-snug"
       style={{ zIndex: 50 }}
       data-ocid="viewer-protection-banner"
       role="alert"
     >
       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-      <p className="text-xs font-medium leading-snug">
-        This content is protected and monitored. Unauthorized copying or sharing
-        is strictly prohibited.
+      <p>
+        {isPreview
+          ? "Preview mode — 5 minutes to verify authenticity. Purchase to unlock full access."
+          : "This content is protected and monitored. Unauthorized copying or sharing is strictly prohibited."}
       </p>
     </div>
   );
@@ -212,7 +311,17 @@ function AccessDenied({ id }: { id: string }) {
 }
 
 // ─── Viewer header ────────────────────────────────────────────────────────────
-function ViewerHeader({ note }: { note: NotePublic }) {
+function ViewerHeader({
+  note,
+  isPreview,
+  previewExpiresAt,
+  onPreviewExpire,
+}: {
+  note: NotePublic;
+  isPreview?: boolean;
+  previewExpiresAt?: bigint;
+  onPreviewExpire?: () => void;
+}) {
   return (
     <header
       className="sticky top-0 z-50 bg-card border-b border-border shadow-subtle"
@@ -248,13 +357,20 @@ function ViewerHeader({ note }: { note: NotePublic }) {
           </p>
         </div>
 
-        <div
-          className="flex items-center gap-1.5 text-xs font-medium text-secondary bg-secondary/10 px-2.5 py-1 rounded-full border border-secondary/20 shrink-0"
-          data-ocid="viewer-protected-badge"
-        >
-          <Lock className="w-3 h-3" />
-          <span className="hidden sm:block">Protected</span>
-        </div>
+        {isPreview && previewExpiresAt !== undefined && onPreviewExpire ? (
+          <PreviewTimer
+            expiresAt={previewExpiresAt}
+            onExpire={onPreviewExpire}
+          />
+        ) : (
+          <div
+            className="flex items-center gap-1.5 text-xs font-medium text-secondary bg-secondary/10 px-2.5 py-1 rounded-full border border-secondary/20 shrink-0"
+            data-ocid="viewer-protected-badge"
+          >
+            <Lock className="w-3 h-3" />
+            <span className="hidden sm:block">Protected</span>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -268,6 +384,9 @@ export function NoteViewerPage() {
   const { actor, isLoading: actorLoading } = useBackend();
   const { identity } = useInternetIdentity();
 
+  const isPreview = useIsPreviewMode();
+  const [previewExpired, setPreviewExpired] = useState(false);
+
   const noteId = BigInt(id);
   const principalText = identity?.getPrincipal().toText() ?? "anonymous";
   const username = principalText.slice(0, 12);
@@ -278,14 +397,29 @@ export function NoteViewerPage() {
     30,
   );
 
+  // Full access check (non-preview)
   const { data: canView, isLoading: checkingAccess } = useQuery({
     queryKey: ["can-view", id],
     queryFn: async () => {
       if (!actor) return false;
       return actor.canViewNote(noteId);
     },
-    enabled: !!actor && !actorLoading,
+    enabled: !!actor && !actorLoading && !isPreview,
   });
+
+  // Preview session check
+  const { data: previewSession, isLoading: checkingPreview } = useQuery({
+    queryKey: ["note-preview-session", id],
+    queryFn: async () => {
+      if (!actor) return null;
+      return actor.getNotePreviewSession(noteId);
+    },
+    enabled: !!actor && !actorLoading && isPreview,
+    refetchInterval: isPreview ? 30_000 : false,
+  });
+
+  const canPreview =
+    isPreview && previewSession != null && !previewSession.isExpired;
 
   const { data: note, isLoading: noteLoading } = useQuery({
     queryKey: ["note-viewer", id],
@@ -293,11 +427,19 @@ export function NoteViewerPage() {
       if (!actor) return null;
       return actor.getNoteById(noteId);
     },
-    enabled: !!actor && !actorLoading && canView === true,
+    enabled:
+      !!actor && !actorLoading && (isPreview ? canPreview : canView === true),
   });
 
+  const handlePreviewExpire = useCallback(() => {
+    setPreviewExpired(true);
+  }, []);
+
   const isLoading =
-    authLoading || actorLoading || checkingAccess || noteLoading;
+    authLoading ||
+    actorLoading ||
+    (isPreview ? checkingPreview : checkingAccess) ||
+    noteLoading;
 
   if (isLoading) {
     return (
@@ -307,7 +449,11 @@ export function NoteViewerPage() {
     );
   }
 
-  if (!canView) {
+  if (isPreview && (previewExpired || !canPreview)) {
+    return <PreviewExpired id={id} />;
+  }
+
+  if (!isPreview && !canView) {
     return <AccessDenied id={id} />;
   }
 
@@ -351,8 +497,13 @@ export function NoteViewerPage() {
       onContextMenu={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
     >
-      <ViewerHeader note={note} />
-      <ProtectionBanner />
+      <ViewerHeader
+        note={note}
+        isPreview={isPreview}
+        previewExpiresAt={previewSession?.expiresAt}
+        onPreviewExpire={handlePreviewExpire}
+      />
+      <ProtectionBanner isPreview={isPreview} />
       <WatermarkOverlay username={username} principalId={principalText} />
 
       <main
@@ -373,9 +524,15 @@ export function NoteViewerPage() {
                 {String(note.examType)}
               </span>
             </span>
-            <span className="text-xs text-muted-foreground ml-auto italic">
-              View-only · No download
-            </span>
+            {isPreview ? (
+              <span className="text-xs font-semibold text-amber-600 ml-auto bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                5-min preview — purchase for full access
+              </span>
+            ) : (
+              <span className="text-xs text-muted-foreground ml-auto italic">
+                View-only · No download
+              </span>
+            )}
           </div>
 
           {/* Sandboxed iframe viewer */}
@@ -394,10 +551,27 @@ export function NoteViewerPage() {
             />
           </div>
 
-          <p className="text-center text-xs text-muted-foreground mt-3 select-none">
-            🔒 This content is protected. Downloading, printing, and screenshots
-            are disabled.
-          </p>
+          {isPreview ? (
+            <div className="mt-3 flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-card border border-border rounded-xl shadow-subtle">
+              <p className="text-xs text-muted-foreground text-center sm:text-left">
+                🔒 Preview mode — Downloading, printing, and screenshots are
+                disabled.
+              </p>
+              <Button
+                size="sm"
+                className="bg-accent text-accent-foreground hover:bg-accent/90 shrink-0"
+                onClick={() => navigate({ to: "/note/$id", params: { id } })}
+                data-ocid="preview-buy-cta"
+              >
+                Purchase Full Access
+              </Button>
+            </div>
+          ) : (
+            <p className="text-center text-xs text-muted-foreground mt-3 select-none">
+              🔒 This content is protected. Downloading, printing, and
+              screenshots are disabled.
+            </p>
+          )}
         </div>
       </main>
     </div>

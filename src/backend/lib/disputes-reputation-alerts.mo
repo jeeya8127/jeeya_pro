@@ -1,9 +1,11 @@
 import Map "mo:core/Map";
 import List "mo:core/List";
+import Nat "mo:core/Nat";
 import Time "mo:core/Time";
 import Runtime "mo:core/Runtime";
 import Common "../types/common";
 import T "../types/disputes-reputation-alerts";
+import PAR "../types/preview-ai-razorpay";
 
 module {
 
@@ -36,6 +38,12 @@ module {
     };
   };
 
+  public func trustBadgeFromScore(score : Nat) : PAR.TrustBadge {
+    if (score >= 80) #trusted
+    else if (score >= 60) #verified
+    else #newSeller;
+  };
+
   public func toReputationPublic(r : T.SellerReputation) : T.SellerReputationPublic {
     let hasWarning = r.avgRating < 3.0 and r.disputeCount >= 2;
     {
@@ -45,6 +53,9 @@ module {
       disputeCount = r.disputeCount;
       successfulDisputeCount = r.successfulDisputeCount;
       lastCalculated = r.lastCalculated;
+      salesCount = r.salesCount;
+      trustScore = r.trustScore;
+      trustBadge = trustBadgeFromScore(r.trustScore);
       hasWarning;
     };
   };
@@ -162,6 +173,8 @@ module {
           var disputeCount = 0;
           var successfulDisputeCount = 0;
           var lastCalculated = Time.now();
+          var salesCount = 0;
+          var trustScore = 0;
         };
         state.sellerReputations.add(sellerId, r);
         r;
@@ -265,5 +278,68 @@ module {
     state.noteRejections.find(func(r : T.NoteRejection) : Bool {
       r.noteId == noteId
     });
+  };
+
+  // ── Pagination helpers ─────────────────────────────────────────────────────
+
+  /// Paginate any array of disputes given offset/limit (max 100).
+  func paginateDisputes(items : [T.DisputePublic], offset : Nat, limit : Nat) : {
+    items : [T.DisputePublic];
+    total : Nat;
+    offset : Nat;
+    limit : Nat;
+    hasMore : Bool;
+  } {
+    let total = items.size();
+    let cap = if (limit > 100) 100 else if (limit == 0) 10 else limit;
+    if (offset >= total) {
+      return { items = []; total; offset; limit = cap; hasMore = false };
+    };
+    let endIdx = Nat.min(offset + cap, total);
+    let slice = items.sliceToArray(offset, endIdx);
+    { items = slice; total; offset; limit = cap; hasMore = endIdx < total };
+  };
+
+  /// Paginated list of disputes raised by a buyer
+  public func listDisputesByBuyerPaginated(
+    state : State,
+    buyerId : Common.UserId,
+    offset : Nat,
+    limit : Nat,
+  ) : { items : [T.DisputePublic]; total : Nat; offset : Nat; limit : Nat; hasMore : Bool } {
+    let all = state.disputes.values().filter(func(d : T.Dispute) : Bool {
+      d.buyerId == buyerId
+    }).map(toDisputePublic).toArray();
+    paginateDisputes(all, offset, limit);
+  };
+
+  /// Paginated list of disputes against a seller
+  public func listDisputesBySellerPaginated(
+    state : State,
+    sellerId : Common.UserId,
+    offset : Nat,
+    limit : Nat,
+  ) : { items : [T.DisputePublic]; total : Nat; offset : Nat; limit : Nat; hasMore : Bool } {
+    let all = state.disputes.values().filter(func(d : T.Dispute) : Bool {
+      d.sellerId == sellerId
+    }).map(toDisputePublic).toArray();
+    paginateDisputes(all, offset, limit);
+  };
+
+  /// Paginated list of all disputes — admin view
+  public func listAllDisputesPaginated(
+    state : State,
+    offset : Nat,
+    limit : Nat,
+  ) : { items : [T.DisputePublic]; total : Nat; offset : Nat; limit : Nat; hasMore : Bool } {
+    let all = state.disputes.values().map(toDisputePublic).toArray();
+    paginateDisputes(all, offset, limit);
+  };
+
+  /// Increment salesCount for a seller's reputation (called after a purchase)
+  public func incrementSalesCount(state : State, sellerId : Common.UserId) : () {
+    let r = getOrInitReputation(state, sellerId);
+    r.salesCount += 1;
+    r.lastCalculated := Time.now();
   };
 };

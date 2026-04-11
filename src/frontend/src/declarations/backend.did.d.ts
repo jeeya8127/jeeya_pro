@@ -10,6 +10,16 @@ import type { ActorMethod } from '@icp-sdk/core/agent';
 import type { IDL } from '@icp-sdk/core/candid';
 import type { Principal } from '@icp-sdk/core/principal';
 
+export interface AIVerificationResult {
+  'flags' : Array<string>,
+  'noteId' : NoteId,
+  'relevanceScore' : bigint,
+  'qualityScore' : bigint,
+  'checkedAt' : Timestamp,
+  'confidence' : bigint,
+  'warningIssued' : boolean,
+  'passed' : boolean,
+}
 export interface AdminStats {
   'activeUsers' : bigint,
   'totalCommission' : bigint,
@@ -252,6 +262,7 @@ export type NoteApprovalStatus = { 'pending' : null } |
   { 'rejected' : null };
 export interface NoteFilter {
   'subject' : [] | [string],
+  'pagination' : [] | [PaginationInput],
   'collegeName' : [] | [string],
   'featuredOnly' : [] | [boolean],
   'maxPrice' : [] | [bigint],
@@ -260,6 +271,13 @@ export interface NoteFilter {
   'courseType' : [] | [string],
 }
 export type NoteId = bigint;
+export interface NotePreviewSession {
+  'startedAt' : Timestamp,
+  'expiresAt' : Timestamp,
+  'isExpired' : boolean,
+  'noteId' : NoteId,
+  'userId' : UserId,
+}
 export interface NotePublic {
   'id' : NoteId,
   'title' : string,
@@ -308,6 +326,7 @@ export type NotifType = { 'noteRejected' : null } |
   { 'earningsCredited' : null } |
   { 'noteApproved' : null } |
   { 'disputeRejected' : null };
+export interface PaginationInput { 'offset' : bigint, 'limit' : bigint }
 export type PayoutStatus = { 'pending' : null } |
   { 'completed' : null } |
   { 'processing' : null } |
@@ -343,6 +362,24 @@ export interface RatingPublic {
   'raterId' : UserId,
   'score' : bigint,
 }
+export interface RazorpayConfig {
+  'webhookSecret' : string,
+  'keyId' : string,
+  'keySecret' : string,
+}
+export interface RazorpayOrderPublic {
+  'status' : RazorpayOrderStatus,
+  'noteId' : NoteId,
+  'createdAt' : Timestamp,
+  'orderId' : string,
+  'currency' : string,
+  'buyerId' : UserId,
+  'amount' : bigint,
+}
+export type RazorpayOrderStatus = { 'created' : null } |
+  { 'attempted' : null } |
+  { 'paid' : null } |
+  { 'failed' : null };
 export interface ReferralStats {
   'totalBonusEarned' : bigint,
   'referralCode' : string,
@@ -360,9 +397,12 @@ export interface ResolveDisputeInput {
 export interface SellerReputationPublic {
   'totalRatings' : bigint,
   'lastCalculated' : Timestamp,
+  'trustScore' : bigint,
   'disputeCount' : bigint,
   'successfulDisputeCount' : bigint,
+  'trustBadge' : TrustBadge,
   'hasWarning' : boolean,
+  'salesCount' : bigint,
   'sellerId' : UserId,
   'avgRating' : number,
 }
@@ -392,11 +432,15 @@ export interface TransformationOutput {
   'body' : Uint8Array,
   'headers' : Array<http_header>,
 }
+export type TrustBadge = { 'verified' : null } |
+  { 'trusted' : null } |
+  { 'newSeller' : null };
 export type TxType = { 'ReferralBonus' : null } |
   { 'Withdrawal' : null } |
   { 'TopUp' : null } |
   { 'FeaturedListing' : null } |
   { 'Purchase' : null } |
+  { 'RazorpayTopUp' : null } |
   { 'Earning' : null };
 export interface UpdateNoteInput {
   'id' : NoteId,
@@ -500,7 +544,16 @@ export interface _SERVICE {
     [UserId, string, bigint],
     FraudAlertPublic
   >,
-  'adminListAllDisputes' : ActorMethod<[], Array<DisputePublic>>,
+  'adminListAllDisputes' : ActorMethod<
+    [bigint, bigint],
+    {
+      'total' : bigint,
+      'hasMore' : boolean,
+      'offset' : bigint,
+      'limit' : bigint,
+      'items' : Array<DisputePublic>,
+    }
+  >,
   'adminListFraudAlerts' : ActorMethod<
     [[] | [boolean]],
     Array<FraudAlertPublic>
@@ -546,6 +599,7 @@ export interface _SERVICE {
       { 'err' : string }
   >,
   'createRating' : ActorMethod<[CreateRatingInput], RatingPublic>,
+  'createRazorpayOrder' : ActorMethod<[NoteId], RazorpayOrderPublic>,
   'createWalletTopUpSession' : ActorMethod<
     [bigint],
     { 'ok' : { 'url' : string, 'sessionId' : string } } |
@@ -564,19 +618,41 @@ export interface _SERVICE {
       { 'err' : string }
   >,
   'flagNote' : ActorMethod<[FlagNoteInput], FlagReportPublic>,
+  'getAIVerificationResult' : ActorMethod<
+    [NoteId],
+    [] | [AIVerificationResult]
+  >,
   'getAdminStats' : ActorMethod<[], AdminStats>,
   'getAllWithdrawals' : ActorMethod<[], Array<WithdrawalRequest>>,
   'getAverageRating' : ActorMethod<[NoteId], [] | [bigint]>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
   'getColleges' : ActorMethod<[], Array<string>>,
   'getCommissionRecords' : ActorMethod<[], Array<CommissionRecord>>,
-  'getDisputesAgainstMe' : ActorMethod<[], Array<DisputePublic>>,
+  'getDisputesAgainstMe' : ActorMethod<
+    [bigint, bigint],
+    {
+      'total' : bigint,
+      'hasMore' : boolean,
+      'offset' : bigint,
+      'limit' : bigint,
+      'items' : Array<DisputePublic>,
+    }
+  >,
   'getEarningTransactions' : ActorMethod<[], Array<WalletTransaction>>,
   'getEarnings' : ActorMethod<[], bigint>,
   'getExamTypeLabels' : ActorMethod<[], Array<ExamTypeLabel>>,
   'getFeaturedNotes' : ActorMethod<[], Array<NotePublic>>,
   'getFlagReports' : ActorMethod<[], Array<FlagReportPublic>>,
-  'getMyDisputes' : ActorMethod<[], Array<DisputePublic>>,
+  'getMyDisputes' : ActorMethod<
+    [bigint, bigint],
+    {
+      'total' : bigint,
+      'hasMore' : boolean,
+      'offset' : bigint,
+      'limit' : bigint,
+      'items' : Array<DisputePublic>,
+    }
+  >,
   'getMyEarningsTrend' : ActorMethod<[bigint], EarningsTrend>,
   'getMyNotifications' : ActorMethod<[], Array<NotifPublic>>,
   'getMyPurchases' : ActorMethod<[], Array<Purchase>>,
@@ -585,6 +661,7 @@ export interface _SERVICE {
   'getMyWallet' : ActorMethod<[], WalletPublic>,
   'getMyWithdrawalRequests' : ActorMethod<[], Array<WithdrawalRequest>>,
   'getNoteById' : ActorMethod<[NoteId], [] | [NotePublic]>,
+  'getNotePreviewSession' : ActorMethod<[NoteId], [] | [NotePreviewSession]>,
   'getNoteRejection' : ActorMethod<[NoteId], [] | [NoteRejection]>,
   'getNotesByCategory' : ActorMethod<[ExamType], Array<NotePublic>>,
   'getNotesByCollege' : ActorMethod<[string], Array<NotePublic>>,
@@ -606,19 +683,62 @@ export interface _SERVICE {
     >
   >,
   'getRatingsForNote' : ActorMethod<[NoteId], Array<RatingPublic>>,
+  'getRazorpayOrder' : ActorMethod<[string], [] | [RazorpayOrderPublic]>,
   'getSellerNotes' : ActorMethod<[UserId], Array<NotePublic>>,
+  'getSellerNotesPaginated' : ActorMethod<
+    [UserId, bigint, bigint],
+    {
+      'total' : bigint,
+      'hasMore' : boolean,
+      'offset' : bigint,
+      'limit' : bigint,
+      'items' : Array<NotePublic>,
+    }
+  >,
   'getSellerReputation' : ActorMethod<[UserId], SellerReputationPublic>,
+  'getSellerTrust' : ActorMethod<[UserId], [] | [SellerReputationPublic]>,
   'getSellerVerifiedAt' : ActorMethod<[UserId], [] | [Timestamp]>,
   'getStripeSessionStatus' : ActorMethod<[string], StripeSessionStatus>,
-  'getTransactionHistory' : ActorMethod<[], Array<WalletTransaction>>,
+  'getTransactionHistory' : ActorMethod<
+    [[] | [bigint], [] | [bigint]],
+    {
+      'total' : bigint,
+      'hasMore' : boolean,
+      'offset' : bigint,
+      'limit' : bigint,
+      'items' : Array<WalletTransaction>,
+    }
+  >,
   'getUserByReferralCode' : ActorMethod<[string], [] | [UserId]>,
   'isCallerAdmin' : ActorMethod<[], boolean>,
+  'isNotePreviewActive' : ActorMethod<[NoteId], boolean>,
+  'isRazorpayConfigured' : ActorMethod<[], boolean>,
   'isSellerVerified' : ActorMethod<[UserId], boolean>,
   'isStripeConfigured' : ActorMethod<[], boolean>,
   'listAllCoupons' : ActorMethod<[], Array<CouponCodePublic>>,
   'listAllUsers' : ActorMethod<[ListUsersInput], Array<UserRecord>>,
   'listMyNotes' : ActorMethod<[], Array<NotePublic>>,
   'listNotes' : ActorMethod<[NoteFilter], Array<NotePublic>>,
+  'listNotesPaginated' : ActorMethod<
+    [NoteFilter, [] | [bigint], [] | [bigint]],
+    {
+      'total' : bigint,
+      'hasMore' : boolean,
+      'offset' : bigint,
+      'limit' : bigint,
+      'items' : Array<NotePublic>,
+    }
+  >,
+  'listNotesWithAIFlags' : ActorMethod<
+    [PaginationInput],
+    {
+      'total' : bigint,
+      'hasMore' : boolean,
+      'offset' : bigint,
+      'limit' : bigint,
+      'items' : Array<AIVerificationResult>,
+    }
+  >,
   'markAllNotificationsRead' : ActorMethod<[], undefined>,
   'markNoteFeatured' : ActorMethod<[NoteId, boolean], undefined>,
   'markNotificationRead' : ActorMethod<[bigint], undefined>,
@@ -634,6 +754,7 @@ export interface _SERVICE {
   >,
   'purchaseNote' : ActorMethod<[NoteId], PurchaseResult>,
   'purchaseWithCoupon' : ActorMethod<[NoteId, string], PurchaseResult>,
+  'recalcSellerTrust' : ActorMethod<[UserId], undefined>,
   'reinstateUser' : ActorMethod<[UserId], undefined>,
   'rejectNote' : ActorMethod<[NoteId, string], undefined>,
   'rejectWithdrawal' : ActorMethod<
@@ -658,7 +779,9 @@ export interface _SERVICE {
   >,
   'sellerHasReputationWarning' : ActorMethod<[UserId], boolean>,
   'sendBroadcastNotification' : ActorMethod<[string, string], undefined>,
+  'setRazorpayConfig' : ActorMethod<[RazorpayConfig], undefined>,
   'setStripeConfiguration' : ActorMethod<[StripeConfiguration], undefined>,
+  'startNotePreview' : ActorMethod<[NoteId], NotePreviewSession>,
   'submitFlagReport' : ActorMethod<[FlagNoteInput], FlagReportPublic>,
   'suspendUser' : ActorMethod<[UserId], undefined>,
   'transform' : ActorMethod<[TransformationInput], TransformationOutput>,
@@ -666,6 +789,8 @@ export interface _SERVICE {
   'updateCommissionRate' : ActorMethod<[bigint], PlatformSettings>,
   'updateNote' : ActorMethod<[UpdateNoteInput], NotePublic>,
   'validateCoupon' : ActorMethod<[string, NoteId], CouponValidationResult>,
+  'verifyNoteWithAI' : ActorMethod<[NoteId], AIVerificationResult>,
+  'verifyRazorpayPayment' : ActorMethod<[string, string, string], boolean>,
   'verifySeller' : ActorMethod<[UserId], undefined>,
 }
 export declare const idlService: IDL.ServiceClass;

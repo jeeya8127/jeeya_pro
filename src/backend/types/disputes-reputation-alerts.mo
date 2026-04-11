@@ -1,4 +1,5 @@
 import Common "common";
+import PAR "preview-ai-razorpay";
 
 module {
   // ── Dispute ──────────────────────────────────────────────────────────────
@@ -73,6 +74,8 @@ module {
     var disputeCount : Nat;
     var successfulDisputeCount : Nat; // disputes where status = #approved (buyer wins)
     var lastCalculated : Common.Timestamp;
+    var salesCount : Nat;
+    var trustScore : Nat; // 0–100; formula: min(100, avgRating/5*40 + min(30, salesCount/100*30) + max(0, 30 - disputeFailRate*30))
   };
 
   // Shared (API) version — no var fields
@@ -83,6 +86,9 @@ module {
     disputeCount : Nat;
     successfulDisputeCount : Nat;
     lastCalculated : Common.Timestamp;
+    salesCount : Nat;
+    trustScore : Nat;
+    trustBadge : PAR.TrustBadge; // derived from trustScore
     hasWarning : Bool; // true when avgRating < 3.0 AND disputeCount >= 2
   };
 

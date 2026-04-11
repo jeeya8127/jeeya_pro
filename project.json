@@ -1,27 +1,30 @@
 {
-  "overview": "Notes4study is a secure, full-stack commercial marketplace for students, teachers, and professionals to buy and sell verified academic study notes. All notes are admin-verified before going live, with full buyer protection, dispute resolution, and seller reputation scoring to prevent fraud.",
+  "overview": "Notes4study is a secure, full-stack notes marketplace for students, teachers, and professionals to buy and sell study notes. Supports all Indian and international academic programs with real INR payments, seller trust badges, dispute resolution, AI tutor, and a 5-minute preview system. Now installable as a Progressive Web App from any browser.",
   "features": [
-    "Admin note approval queue — all notes start hidden until verified",
-    "Buyer dispute and refund system with admin review",
-    "Seller reputation scoring with fraud warning badges",
-    "Fraud alerts for high-risk sellers with 3+ disputes",
-    "Buyer Protection trust badges on marketplace",
-    "Verified Seller badges on all note cards",
-    "Anti-fraud: watermarking, anti-capture, session timeout",
-    "Wallet system with admin-approved withdrawals and 5% commission",
-    "Ratings and reviews (verified buyers only)",
-    "80+ academic categories — all exams, courses, and colleges"
+    "Notes Marketplace with 80+ exam and course categories",
+    "Progressive Web App - install from Firefox, Chrome, Safari",
+    "5-minute timed note preview before purchase",
+    "Seller trust badges and reputation scores",
+    "Razorpay real INR payments (UPI, cards, net banking)",
+    "AI Tutor chatbot for student doubt resolution",
+    "Buyer/seller dispute system with timeline history",
+    "Admin panel for note approval, commission, and user management",
+    "Referral system with ₹10 wallet bonus per referral",
+    "Secure note viewer with watermark and anti-screenshot protection",
+    "Bulk upload up to 10 notes at once",
+    "70k user optimized with pagination and lazy loading"
   ],
-  "category": "marketplace",
+  "category": "education",
   "tags": [
-    "notes",
-    "marketplace",
-    "education",
-    "study",
-    "india",
-    "verified",
-    "fraud-prevention",
-    "buyer-protection"
+    "notes-marketplace",
+    "study-notes",
+    "india-exams",
+    "jee",
+    "neet",
+    "upsc",
+    "buy-sell-notes",
+    "pwa",
+    "education-platform"
   ],
-  "last_updated": "2026-04-10T11:33:03.651Z"
+  "last_updated": "2026-04-11T05:52:10.536Z"
 }

@@ -297,6 +297,21 @@ export const RatingPublic = IDL.Record({
   'raterId' : UserId,
   'score' : IDL.Nat,
 });
+export const RazorpayOrderStatus = IDL.Variant({
+  'created' : IDL.Null,
+  'attempted' : IDL.Null,
+  'paid' : IDL.Null,
+  'failed' : IDL.Null,
+});
+export const RazorpayOrderPublic = IDL.Record({
+  'status' : RazorpayOrderStatus,
+  'noteId' : NoteId,
+  'createdAt' : Timestamp,
+  'orderId' : IDL.Text,
+  'currency' : IDL.Text,
+  'buyerId' : UserId,
+  'amount' : IDL.Nat,
+});
 export const FlagNoteInput = IDL.Record({
   'noteId' : NoteId,
   'reason' : IDL.Text,
@@ -309,6 +324,16 @@ export const FlagReportPublic = IDL.Record({
   'createdAt' : Timestamp,
   'reporterId' : UserId,
   'reason' : IDL.Text,
+});
+export const AIVerificationResult = IDL.Record({
+  'flags' : IDL.Vec(IDL.Text),
+  'noteId' : NoteId,
+  'relevanceScore' : IDL.Nat,
+  'qualityScore' : IDL.Nat,
+  'checkedAt' : Timestamp,
+  'confidence' : IDL.Nat,
+  'warningIssued' : IDL.Bool,
+  'passed' : IDL.Bool,
 });
 export const AdminStats = IDL.Record({
   'activeUsers' : IDL.Nat,
@@ -337,6 +362,7 @@ export const TxType = IDL.Variant({
   'TopUp' : IDL.Null,
   'FeaturedListing' : IDL.Null,
   'Purchase' : IDL.Null,
+  'RazorpayTopUp' : IDL.Null,
   'Earning' : IDL.Null,
 });
 export const WalletTransaction = IDL.Record({
@@ -406,6 +432,13 @@ export const ReferralStats = IDL.Record({
   ),
   'inviteLink' : IDL.Text,
 });
+export const NotePreviewSession = IDL.Record({
+  'startedAt' : Timestamp,
+  'expiresAt' : Timestamp,
+  'isExpired' : IDL.Bool,
+  'noteId' : NoteId,
+  'userId' : UserId,
+});
 export const NoteRejection = IDL.Record({
   'noteId' : NoteId,
   'rejectedAt' : Timestamp,
@@ -415,12 +448,20 @@ export const PlatformSettings = IDL.Record({
   'maintenanceMode' : IDL.Bool,
   'commissionRate' : IDL.Nat,
 });
+export const TrustBadge = IDL.Variant({
+  'verified' : IDL.Null,
+  'trusted' : IDL.Null,
+  'newSeller' : IDL.Null,
+});
 export const SellerReputationPublic = IDL.Record({
   'totalRatings' : IDL.Nat,
   'lastCalculated' : Timestamp,
+  'trustScore' : IDL.Nat,
   'disputeCount' : IDL.Nat,
   'successfulDisputeCount' : IDL.Nat,
+  'trustBadge' : TrustBadge,
   'hasWarning' : IDL.Bool,
+  'salesCount' : IDL.Nat,
   'sellerId' : UserId,
   'avgRating' : IDL.Float64,
 });
@@ -443,8 +484,13 @@ export const UserRecord = IDL.Record({
   'role' : IDL.Text,
   'isSuspended' : IDL.Bool,
 });
+export const PaginationInput = IDL.Record({
+  'offset' : IDL.Nat,
+  'limit' : IDL.Nat,
+});
 export const NoteFilter = IDL.Record({
   'subject' : IDL.Opt(IDL.Text),
+  'pagination' : IDL.Opt(PaginationInput),
   'collegeName' : IDL.Opt(IDL.Text),
   'featuredOnly' : IDL.Opt(IDL.Bool),
   'maxPrice' : IDL.Opt(IDL.Nat),
@@ -460,6 +506,11 @@ export const PurchaseResult = IDL.Variant({
   'notApproved' : IDL.Null,
   'noteNotFound' : IDL.Null,
   'alreadyPurchased' : IDL.Null,
+});
+export const RazorpayConfig = IDL.Record({
+  'webhookSecret' : IDL.Text,
+  'keyId' : IDL.Text,
+  'keySecret' : IDL.Text,
 });
 export const StripeConfiguration = IDL.Record({
   'allowedCountries' : IDL.Vec(IDL.Text),
@@ -540,7 +591,19 @@ export const idlService = IDL.Service({
       [FraudAlertPublic],
       [],
     ),
-  'adminListAllDisputes' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
+  'adminListAllDisputes' : IDL.Func(
+      [IDL.Nat, IDL.Nat],
+      [
+        IDL.Record({
+          'total' : IDL.Nat,
+          'hasMore' : IDL.Bool,
+          'offset' : IDL.Nat,
+          'limit' : IDL.Nat,
+          'items' : IDL.Vec(DisputePublic),
+        }),
+      ],
+      ['query'],
+    ),
   'adminListFraudAlerts' : IDL.Func(
       [IDL.Opt(IDL.Bool)],
       [IDL.Vec(FraudAlertPublic)],
@@ -596,6 +659,7 @@ export const idlService = IDL.Service({
       [],
     ),
   'createRating' : IDL.Func([CreateRatingInput], [RatingPublic], []),
+  'createRazorpayOrder' : IDL.Func([NoteId], [RazorpayOrderPublic], []),
   'createWalletTopUpSession' : IDL.Func(
       [IDL.Nat],
       [
@@ -619,13 +683,30 @@ export const idlService = IDL.Service({
       [],
     ),
   'flagNote' : IDL.Func([FlagNoteInput], [FlagReportPublic], []),
+  'getAIVerificationResult' : IDL.Func(
+      [NoteId],
+      [IDL.Opt(AIVerificationResult)],
+      ['query'],
+    ),
   'getAdminStats' : IDL.Func([], [AdminStats], ['query']),
   'getAllWithdrawals' : IDL.Func([], [IDL.Vec(WithdrawalRequest)], ['query']),
   'getAverageRating' : IDL.Func([NoteId], [IDL.Opt(IDL.Nat)], ['query']),
   'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
   'getColleges' : IDL.Func([], [IDL.Vec(IDL.Text)], ['query']),
   'getCommissionRecords' : IDL.Func([], [IDL.Vec(CommissionRecord)], ['query']),
-  'getDisputesAgainstMe' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
+  'getDisputesAgainstMe' : IDL.Func(
+      [IDL.Nat, IDL.Nat],
+      [
+        IDL.Record({
+          'total' : IDL.Nat,
+          'hasMore' : IDL.Bool,
+          'offset' : IDL.Nat,
+          'limit' : IDL.Nat,
+          'items' : IDL.Vec(DisputePublic),
+        }),
+      ],
+      ['query'],
+    ),
   'getEarningTransactions' : IDL.Func(
       [],
       [IDL.Vec(WalletTransaction)],
@@ -635,7 +716,19 @@ export const idlService = IDL.Service({
   'getExamTypeLabels' : IDL.Func([], [IDL.Vec(ExamTypeLabel)], ['query']),
   'getFeaturedNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
   'getFlagReports' : IDL.Func([], [IDL.Vec(FlagReportPublic)], ['query']),
-  'getMyDisputes' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
+  'getMyDisputes' : IDL.Func(
+      [IDL.Nat, IDL.Nat],
+      [
+        IDL.Record({
+          'total' : IDL.Nat,
+          'hasMore' : IDL.Bool,
+          'offset' : IDL.Nat,
+          'limit' : IDL.Nat,
+          'items' : IDL.Vec(DisputePublic),
+        }),
+      ],
+      ['query'],
+    ),
   'getMyEarningsTrend' : IDL.Func([IDL.Nat], [EarningsTrend], []),
   'getMyNotifications' : IDL.Func([], [IDL.Vec(NotifPublic)], ['query']),
   'getMyPurchases' : IDL.Func([], [IDL.Vec(Purchase)], ['query']),
@@ -648,6 +741,11 @@ export const idlService = IDL.Service({
       ['query'],
     ),
   'getNoteById' : IDL.Func([NoteId], [IDL.Opt(NotePublic)], ['query']),
+  'getNotePreviewSession' : IDL.Func(
+      [NoteId],
+      [IDL.Opt(NotePreviewSession)],
+      ['query'],
+    ),
   'getNoteRejection' : IDL.Func([NoteId], [IDL.Opt(NoteRejection)], ['query']),
   'getNotesByCategory' : IDL.Func([ExamType], [IDL.Vec(NotePublic)], ['query']),
   'getNotesByCollege' : IDL.Func([IDL.Text], [IDL.Vec(NotePublic)], ['query']),
@@ -676,27 +774,86 @@ export const idlService = IDL.Service({
       ['query'],
     ),
   'getRatingsForNote' : IDL.Func([NoteId], [IDL.Vec(RatingPublic)], ['query']),
+  'getRazorpayOrder' : IDL.Func(
+      [IDL.Text],
+      [IDL.Opt(RazorpayOrderPublic)],
+      ['query'],
+    ),
   'getSellerNotes' : IDL.Func([UserId], [IDL.Vec(NotePublic)], ['query']),
+  'getSellerNotesPaginated' : IDL.Func(
+      [UserId, IDL.Nat, IDL.Nat],
+      [
+        IDL.Record({
+          'total' : IDL.Nat,
+          'hasMore' : IDL.Bool,
+          'offset' : IDL.Nat,
+          'limit' : IDL.Nat,
+          'items' : IDL.Vec(NotePublic),
+        }),
+      ],
+      ['query'],
+    ),
   'getSellerReputation' : IDL.Func(
       [UserId],
       [SellerReputationPublic],
       ['query'],
     ),
+  'getSellerTrust' : IDL.Func(
+      [UserId],
+      [IDL.Opt(SellerReputationPublic)],
+      ['query'],
+    ),
   'getSellerVerifiedAt' : IDL.Func([UserId], [IDL.Opt(Timestamp)], ['query']),
   'getStripeSessionStatus' : IDL.Func([IDL.Text], [StripeSessionStatus], []),
   'getTransactionHistory' : IDL.Func(
-      [],
-      [IDL.Vec(WalletTransaction)],
+      [IDL.Opt(IDL.Nat), IDL.Opt(IDL.Nat)],
+      [
+        IDL.Record({
+          'total' : IDL.Nat,
+          'hasMore' : IDL.Bool,
+          'offset' : IDL.Nat,
+          'limit' : IDL.Nat,
+          'items' : IDL.Vec(WalletTransaction),
+        }),
+      ],
       ['query'],
     ),
   'getUserByReferralCode' : IDL.Func([IDL.Text], [IDL.Opt(UserId)], ['query']),
   'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+  'isNotePreviewActive' : IDL.Func([NoteId], [IDL.Bool], ['query']),
+  'isRazorpayConfigured' : IDL.Func([], [IDL.Bool], ['query']),
   'isSellerVerified' : IDL.Func([UserId], [IDL.Bool], ['query']),
   'isStripeConfigured' : IDL.Func([], [IDL.Bool], ['query']),
   'listAllCoupons' : IDL.Func([], [IDL.Vec(CouponCodePublic)], ['query']),
   'listAllUsers' : IDL.Func([ListUsersInput], [IDL.Vec(UserRecord)], ['query']),
   'listMyNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
   'listNotes' : IDL.Func([NoteFilter], [IDL.Vec(NotePublic)], ['query']),
+  'listNotesPaginated' : IDL.Func(
+      [NoteFilter, IDL.Opt(IDL.Nat), IDL.Opt(IDL.Nat)],
+      [
+        IDL.Record({
+          'total' : IDL.Nat,
+          'hasMore' : IDL.Bool,
+          'offset' : IDL.Nat,
+          'limit' : IDL.Nat,
+          'items' : IDL.Vec(NotePublic),
+        }),
+      ],
+      ['query'],
+    ),
+  'listNotesWithAIFlags' : IDL.Func(
+      [PaginationInput],
+      [
+        IDL.Record({
+          'total' : IDL.Nat,
+          'hasMore' : IDL.Bool,
+          'offset' : IDL.Nat,
+          'limit' : IDL.Nat,
+          'items' : IDL.Vec(AIVerificationResult),
+        }),
+      ],
+      ['query'],
+    ),
   'markAllNotificationsRead' : IDL.Func([], [], []),
   'markNoteFeatured' : IDL.Func([NoteId, IDL.Bool], [], []),
   'markNotificationRead' : IDL.Func([IDL.Nat], [], []),
@@ -712,6 +869,7 @@ export const idlService = IDL.Service({
     ),
   'purchaseNote' : IDL.Func([NoteId], [PurchaseResult], []),
   'purchaseWithCoupon' : IDL.Func([NoteId, IDL.Text], [PurchaseResult], []),
+  'recalcSellerTrust' : IDL.Func([UserId], [], []),
   'reinstateUser' : IDL.Func([UserId], [], []),
   'rejectNote' : IDL.Func([NoteId, IDL.Text], [], []),
   'rejectWithdrawal' : IDL.Func(
@@ -736,7 +894,9 @@ export const idlService = IDL.Service({
     ),
   'sellerHasReputationWarning' : IDL.Func([UserId], [IDL.Bool], ['query']),
   'sendBroadcastNotification' : IDL.Func([IDL.Text, IDL.Text], [], []),
+  'setRazorpayConfig' : IDL.Func([RazorpayConfig], [], []),
   'setStripeConfiguration' : IDL.Func([StripeConfiguration], [], []),
+  'startNotePreview' : IDL.Func([NoteId], [NotePreviewSession], []),
   'submitFlagReport' : IDL.Func([FlagNoteInput], [FlagReportPublic], []),
   'suspendUser' : IDL.Func([UserId], [], []),
   'transform' : IDL.Func(
@@ -751,6 +911,12 @@ export const idlService = IDL.Service({
       [IDL.Text, NoteId],
       [CouponValidationResult],
       ['query'],
+    ),
+  'verifyNoteWithAI' : IDL.Func([NoteId], [AIVerificationResult], []),
+  'verifyRazorpayPayment' : IDL.Func(
+      [IDL.Text, IDL.Text, IDL.Text],
+      [IDL.Bool],
+      [],
     ),
   'verifySeller' : IDL.Func([UserId], [], []),
 });
@@ -1047,6 +1213,21 @@ export const idlFactory = ({ IDL }) => {
     'raterId' : UserId,
     'score' : IDL.Nat,
   });
+  const RazorpayOrderStatus = IDL.Variant({
+    'created' : IDL.Null,
+    'attempted' : IDL.Null,
+    'paid' : IDL.Null,
+    'failed' : IDL.Null,
+  });
+  const RazorpayOrderPublic = IDL.Record({
+    'status' : RazorpayOrderStatus,
+    'noteId' : NoteId,
+    'createdAt' : Timestamp,
+    'orderId' : IDL.Text,
+    'currency' : IDL.Text,
+    'buyerId' : UserId,
+    'amount' : IDL.Nat,
+  });
   const FlagNoteInput = IDL.Record({ 'noteId' : NoteId, 'reason' : IDL.Text });
   const FlagReportId = IDL.Nat;
   const FlagReportPublic = IDL.Record({
@@ -1056,6 +1237,16 @@ export const idlFactory = ({ IDL }) => {
     'createdAt' : Timestamp,
     'reporterId' : UserId,
     'reason' : IDL.Text,
+  });
+  const AIVerificationResult = IDL.Record({
+    'flags' : IDL.Vec(IDL.Text),
+    'noteId' : NoteId,
+    'relevanceScore' : IDL.Nat,
+    'qualityScore' : IDL.Nat,
+    'checkedAt' : Timestamp,
+    'confidence' : IDL.Nat,
+    'warningIssued' : IDL.Bool,
+    'passed' : IDL.Bool,
   });
   const AdminStats = IDL.Record({
     'activeUsers' : IDL.Nat,
@@ -1084,6 +1275,7 @@ export const idlFactory = ({ IDL }) => {
     'TopUp' : IDL.Null,
     'FeaturedListing' : IDL.Null,
     'Purchase' : IDL.Null,
+    'RazorpayTopUp' : IDL.Null,
     'Earning' : IDL.Null,
   });
   const WalletTransaction = IDL.Record({
@@ -1157,6 +1349,13 @@ export const idlFactory = ({ IDL }) => {
     ),
     'inviteLink' : IDL.Text,
   });
+  const NotePreviewSession = IDL.Record({
+    'startedAt' : Timestamp,
+    'expiresAt' : Timestamp,
+    'isExpired' : IDL.Bool,
+    'noteId' : NoteId,
+    'userId' : UserId,
+  });
   const NoteRejection = IDL.Record({
     'noteId' : NoteId,
     'rejectedAt' : Timestamp,
@@ -1166,12 +1365,20 @@ export const idlFactory = ({ IDL }) => {
     'maintenanceMode' : IDL.Bool,
     'commissionRate' : IDL.Nat,
   });
+  const TrustBadge = IDL.Variant({
+    'verified' : IDL.Null,
+    'trusted' : IDL.Null,
+    'newSeller' : IDL.Null,
+  });
   const SellerReputationPublic = IDL.Record({
     'totalRatings' : IDL.Nat,
     'lastCalculated' : Timestamp,
+    'trustScore' : IDL.Nat,
     'disputeCount' : IDL.Nat,
     'successfulDisputeCount' : IDL.Nat,
+    'trustBadge' : TrustBadge,
     'hasWarning' : IDL.Bool,
+    'salesCount' : IDL.Nat,
     'sellerId' : UserId,
     'avgRating' : IDL.Float64,
   });
@@ -1191,8 +1398,10 @@ export const idlFactory = ({ IDL }) => {
     'role' : IDL.Text,
     'isSuspended' : IDL.Bool,
   });
+  const PaginationInput = IDL.Record({ 'offset' : IDL.Nat, 'limit' : IDL.Nat });
   const NoteFilter = IDL.Record({
     'subject' : IDL.Opt(IDL.Text),
+    'pagination' : IDL.Opt(PaginationInput),
     'collegeName' : IDL.Opt(IDL.Text),
     'featuredOnly' : IDL.Opt(IDL.Bool),
     'maxPrice' : IDL.Opt(IDL.Nat),
@@ -1208,6 +1417,11 @@ export const idlFactory = ({ IDL }) => {
     'notApproved' : IDL.Null,
     'noteNotFound' : IDL.Null,
     'alreadyPurchased' : IDL.Null,
+  });
+  const RazorpayConfig = IDL.Record({
+    'webhookSecret' : IDL.Text,
+    'keyId' : IDL.Text,
+    'keySecret' : IDL.Text,
   });
   const StripeConfiguration = IDL.Record({
     'allowedCountries' : IDL.Vec(IDL.Text),
@@ -1285,7 +1499,19 @@ export const idlFactory = ({ IDL }) => {
         [FraudAlertPublic],
         [],
       ),
-    'adminListAllDisputes' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
+    'adminListAllDisputes' : IDL.Func(
+        [IDL.Nat, IDL.Nat],
+        [
+          IDL.Record({
+            'total' : IDL.Nat,
+            'hasMore' : IDL.Bool,
+            'offset' : IDL.Nat,
+            'limit' : IDL.Nat,
+            'items' : IDL.Vec(DisputePublic),
+          }),
+        ],
+        ['query'],
+      ),
     'adminListFraudAlerts' : IDL.Func(
         [IDL.Opt(IDL.Bool)],
         [IDL.Vec(FraudAlertPublic)],
@@ -1345,6 +1571,7 @@ export const idlFactory = ({ IDL }) => {
         [],
       ),
     'createRating' : IDL.Func([CreateRatingInput], [RatingPublic], []),
+    'createRazorpayOrder' : IDL.Func([NoteId], [RazorpayOrderPublic], []),
     'createWalletTopUpSession' : IDL.Func(
         [IDL.Nat],
         [
@@ -1368,6 +1595,11 @@ export const idlFactory = ({ IDL }) => {
         [],
       ),
     'flagNote' : IDL.Func([FlagNoteInput], [FlagReportPublic], []),
+    'getAIVerificationResult' : IDL.Func(
+        [NoteId],
+        [IDL.Opt(AIVerificationResult)],
+        ['query'],
+      ),
     'getAdminStats' : IDL.Func([], [AdminStats], ['query']),
     'getAllWithdrawals' : IDL.Func([], [IDL.Vec(WithdrawalRequest)], ['query']),
     'getAverageRating' : IDL.Func([NoteId], [IDL.Opt(IDL.Nat)], ['query']),
@@ -1378,7 +1610,19 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Vec(CommissionRecord)],
         ['query'],
       ),
-    'getDisputesAgainstMe' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
+    'getDisputesAgainstMe' : IDL.Func(
+        [IDL.Nat, IDL.Nat],
+        [
+          IDL.Record({
+            'total' : IDL.Nat,
+            'hasMore' : IDL.Bool,
+            'offset' : IDL.Nat,
+            'limit' : IDL.Nat,
+            'items' : IDL.Vec(DisputePublic),
+          }),
+        ],
+        ['query'],
+      ),
     'getEarningTransactions' : IDL.Func(
         [],
         [IDL.Vec(WalletTransaction)],
@@ -1388,7 +1632,19 @@ export const idlFactory = ({ IDL }) => {
     'getExamTypeLabels' : IDL.Func([], [IDL.Vec(ExamTypeLabel)], ['query']),
     'getFeaturedNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
     'getFlagReports' : IDL.Func([], [IDL.Vec(FlagReportPublic)], ['query']),
-    'getMyDisputes' : IDL.Func([], [IDL.Vec(DisputePublic)], ['query']),
+    'getMyDisputes' : IDL.Func(
+        [IDL.Nat, IDL.Nat],
+        [
+          IDL.Record({
+            'total' : IDL.Nat,
+            'hasMore' : IDL.Bool,
+            'offset' : IDL.Nat,
+            'limit' : IDL.Nat,
+            'items' : IDL.Vec(DisputePublic),
+          }),
+        ],
+        ['query'],
+      ),
     'getMyEarningsTrend' : IDL.Func([IDL.Nat], [EarningsTrend], []),
     'getMyNotifications' : IDL.Func([], [IDL.Vec(NotifPublic)], ['query']),
     'getMyPurchases' : IDL.Func([], [IDL.Vec(Purchase)], ['query']),
@@ -1401,6 +1657,11 @@ export const idlFactory = ({ IDL }) => {
         ['query'],
       ),
     'getNoteById' : IDL.Func([NoteId], [IDL.Opt(NotePublic)], ['query']),
+    'getNotePreviewSession' : IDL.Func(
+        [NoteId],
+        [IDL.Opt(NotePreviewSession)],
+        ['query'],
+      ),
     'getNoteRejection' : IDL.Func(
         [NoteId],
         [IDL.Opt(NoteRejection)],
@@ -1445,17 +1706,48 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Vec(RatingPublic)],
         ['query'],
       ),
+    'getRazorpayOrder' : IDL.Func(
+        [IDL.Text],
+        [IDL.Opt(RazorpayOrderPublic)],
+        ['query'],
+      ),
     'getSellerNotes' : IDL.Func([UserId], [IDL.Vec(NotePublic)], ['query']),
+    'getSellerNotesPaginated' : IDL.Func(
+        [UserId, IDL.Nat, IDL.Nat],
+        [
+          IDL.Record({
+            'total' : IDL.Nat,
+            'hasMore' : IDL.Bool,
+            'offset' : IDL.Nat,
+            'limit' : IDL.Nat,
+            'items' : IDL.Vec(NotePublic),
+          }),
+        ],
+        ['query'],
+      ),
     'getSellerReputation' : IDL.Func(
         [UserId],
         [SellerReputationPublic],
         ['query'],
       ),
+    'getSellerTrust' : IDL.Func(
+        [UserId],
+        [IDL.Opt(SellerReputationPublic)],
+        ['query'],
+      ),
     'getSellerVerifiedAt' : IDL.Func([UserId], [IDL.Opt(Timestamp)], ['query']),
     'getStripeSessionStatus' : IDL.Func([IDL.Text], [StripeSessionStatus], []),
     'getTransactionHistory' : IDL.Func(
-        [],
-        [IDL.Vec(WalletTransaction)],
+        [IDL.Opt(IDL.Nat), IDL.Opt(IDL.Nat)],
+        [
+          IDL.Record({
+            'total' : IDL.Nat,
+            'hasMore' : IDL.Bool,
+            'offset' : IDL.Nat,
+            'limit' : IDL.Nat,
+            'items' : IDL.Vec(WalletTransaction),
+          }),
+        ],
         ['query'],
       ),
     'getUserByReferralCode' : IDL.Func(
@@ -1464,6 +1756,8 @@ export const idlFactory = ({ IDL }) => {
         ['query'],
       ),
     'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+    'isNotePreviewActive' : IDL.Func([NoteId], [IDL.Bool], ['query']),
+    'isRazorpayConfigured' : IDL.Func([], [IDL.Bool], ['query']),
     'isSellerVerified' : IDL.Func([UserId], [IDL.Bool], ['query']),
     'isStripeConfigured' : IDL.Func([], [IDL.Bool], ['query']),
     'listAllCoupons' : IDL.Func([], [IDL.Vec(CouponCodePublic)], ['query']),
@@ -1474,6 +1768,32 @@ export const idlFactory = ({ IDL }) => {
       ),
     'listMyNotes' : IDL.Func([], [IDL.Vec(NotePublic)], ['query']),
     'listNotes' : IDL.Func([NoteFilter], [IDL.Vec(NotePublic)], ['query']),
+    'listNotesPaginated' : IDL.Func(
+        [NoteFilter, IDL.Opt(IDL.Nat), IDL.Opt(IDL.Nat)],
+        [
+          IDL.Record({
+            'total' : IDL.Nat,
+            'hasMore' : IDL.Bool,
+            'offset' : IDL.Nat,
+            'limit' : IDL.Nat,
+            'items' : IDL.Vec(NotePublic),
+          }),
+        ],
+        ['query'],
+      ),
+    'listNotesWithAIFlags' : IDL.Func(
+        [PaginationInput],
+        [
+          IDL.Record({
+            'total' : IDL.Nat,
+            'hasMore' : IDL.Bool,
+            'offset' : IDL.Nat,
+            'limit' : IDL.Nat,
+            'items' : IDL.Vec(AIVerificationResult),
+          }),
+        ],
+        ['query'],
+      ),
     'markAllNotificationsRead' : IDL.Func([], [], []),
     'markNoteFeatured' : IDL.Func([NoteId, IDL.Bool], [], []),
     'markNotificationRead' : IDL.Func([IDL.Nat], [], []),
@@ -1489,6 +1809,7 @@ export const idlFactory = ({ IDL }) => {
       ),
     'purchaseNote' : IDL.Func([NoteId], [PurchaseResult], []),
     'purchaseWithCoupon' : IDL.Func([NoteId, IDL.Text], [PurchaseResult], []),
+    'recalcSellerTrust' : IDL.Func([UserId], [], []),
     'reinstateUser' : IDL.Func([UserId], [], []),
     'rejectNote' : IDL.Func([NoteId, IDL.Text], [], []),
     'rejectWithdrawal' : IDL.Func(
@@ -1513,7 +1834,9 @@ export const idlFactory = ({ IDL }) => {
       ),
     'sellerHasReputationWarning' : IDL.Func([UserId], [IDL.Bool], ['query']),
     'sendBroadcastNotification' : IDL.Func([IDL.Text, IDL.Text], [], []),
+    'setRazorpayConfig' : IDL.Func([RazorpayConfig], [], []),
     'setStripeConfiguration' : IDL.Func([StripeConfiguration], [], []),
+    'startNotePreview' : IDL.Func([NoteId], [NotePreviewSession], []),
     'submitFlagReport' : IDL.Func([FlagNoteInput], [FlagReportPublic], []),
     'suspendUser' : IDL.Func([UserId], [], []),
     'transform' : IDL.Func(
@@ -1528,6 +1851,12 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Text, NoteId],
         [CouponValidationResult],
         ['query'],
+      ),
+    'verifyNoteWithAI' : IDL.Func([NoteId], [AIVerificationResult], []),
+    'verifyRazorpayPayment' : IDL.Func(
+        [IDL.Text, IDL.Text, IDL.Text],
+        [IDL.Bool],
+        [],
       ),
     'verifySeller' : IDL.Func([UserId], [], []),
   });
